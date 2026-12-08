@@ -1,0 +1,489 @@
+using GestionCitas.Api.Common;
+using GestionCitas.Api.Data;
+using GestionCitas.Api.Dtos;
+using GestionCitas.Api.Models;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+
+namespace GestionCitas.Api.Services.Payments;
+
+public class PaymentService(
+    AppDbContext db,
+    IPayPalGateway payPal,
+    IOptions<PayPalOptions> options,
+    IConfiguration configuration,
+    ILogger<PaymentService> logger)
+{
+    private readonly PayPalOptions settings = options.Value;
+
+    public async Task<(PaymentSummaryDto? Payment, string? Error)> GetPatientPaymentAsync(
+        Guid patientId,
+        Guid appointmentId,
+        CancellationToken cancellationToken = default)
+    {
+        var appointment = await PatientAppointmentQuery(patientId, appointmentId)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (appointment is null) return (null, "Cita no encontrada.");
+        if (appointment.AttendanceStatus != AttendanceConfirmationStatus.Confirmada)
+            return (null, "El pago se habilita después de confirmar la asistencia.");
+
+        var payment = await EnsurePaymentAsync(appointment, cancellationToken);
+        return (ToSummary(payment), null);
+    }
+
+    public async Task<(PayPalLinkDto? Link, string? Error)> CreatePatientPayPalLinkAsync(
+        Guid patientId,
+        Guid appointmentId,
+        CancellationToken cancellationToken = default)
+    {
+        var appointment = await PatientAppointmentQuery(patientId, appointmentId)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (appointment is null) return (null, "Cita no encontrada.");
+        if (appointment.AttendanceStatus != AttendanceConfirmationStatus.Confirmada)
+            return (null, "Primero debes confirmar que asistirás a la cita.");
+
+        var payment = await EnsurePaymentAsync(appointment, cancellationToken);
+        return await CreatePayPalLinkAsync(payment, cancellationToken);
+    }
+
+    public async Task<(PayPalLinkDto? Link, string? Error)> CreateCashierPayPalLinkAsync(
+        Guid paymentId,
+        CancellationToken cancellationToken = default)
+    {
+        var payment = await PaymentQuery().FirstOrDefaultAsync(x => x.Id == paymentId, cancellationToken);
+        return payment is null
+            ? (null, "Pago no encontrado.")
+            : await CreatePayPalLinkAsync(payment, cancellationToken);
+    }
+
+    public async Task<(PaymentSummaryDto? Payment, string? Error)> CapturePatientPayPalAsync(
+        Guid patientId,
+        string orderId,
+        CancellationToken cancellationToken = default)
+    {
+        var attempt = await db.PaymentAttempts
+            .Include(x => x.Payment).ThenInclude(x => x.Appointment).ThenInclude(x => x.Slot)
+            .FirstOrDefaultAsync(
+                x => x.ProviderOrderId == orderId && x.Payment.Appointment.PatientId == patientId,
+                cancellationToken);
+        if (attempt is null) return (null, "No se encontró la operación de PayPal.");
+        if (attempt.Payment.Status == PaymentStatus.Pagado)
+            return (ToSummary(attempt.Payment), null);
+        if (attempt.Status != PaymentAttemptStatus.Creado)
+            return (null, "Este enlace de pago ya no está vigente.");
+
+        PayPalOrderResult result;
+        try
+        {
+            result = await payPal.CaptureOrderAsync(
+                orderId,
+                $"capture-{attempt.Id:N}",
+                cancellationToken);
+        }
+        catch (PayPalGatewayException exception)
+        {
+            await MarkFailedAsync(attempt, GatewayMessage(exception), cancellationToken);
+            return (null, attempt.FailureReason);
+        }
+
+        var validationError = ValidateCompletedPayment(attempt.Payment, result);
+        if (validationError is not null)
+        {
+            await MarkFailedAsync(attempt, validationError, cancellationToken);
+            return (null, validationError);
+        }
+
+        MarkPaid(attempt.Payment, attempt, result.CaptureId!, PaymentMethod.PayPal, null);
+        await db.SaveChangesAsync(cancellationToken);
+        return (ToSummary(attempt.Payment), null);
+    }
+
+    public async Task<(PaymentSummaryDto? Payment, string? Error)> CancelPatientPayPalAsync(
+        Guid patientId,
+        string orderId,
+        CancellationToken cancellationToken = default)
+    {
+        var attempt = await db.PaymentAttempts
+            .Include(x => x.Payment).ThenInclude(x => x.Attempts)
+            .Include(x => x.Payment).ThenInclude(x => x.Appointment).ThenInclude(x => x.Slot)
+            .FirstOrDefaultAsync(
+                x => x.ProviderOrderId == orderId && x.Payment.Appointment.PatientId == patientId,
+                cancellationToken);
+        if (attempt is null) return (null, "No se encontró la operación de PayPal.");
+        if (attempt.Payment.Status == PaymentStatus.Pagado)
+            return (ToSummary(attempt.Payment), null);
+
+        if (attempt.Status == PaymentAttemptStatus.Creado)
+        {
+            var now = PeruClock.Now;
+            attempt.Status = PaymentAttemptStatus.Cancelado;
+            attempt.CompletedAt = now;
+            attempt.FailureReason = "El paciente canceló el pago en PayPal.";
+            attempt.Payment.Status = PaymentStatus.Fallido;
+            attempt.Payment.FailureReason = attempt.FailureReason;
+            attempt.Payment.UpdatedAt = now;
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        return (ToSummary(attempt.Payment), null);
+    }
+
+    public async Task<List<CashierPaymentDto>> CashierPaymentsAsync(
+        string? search,
+        string? status,
+        CancellationToken cancellationToken = default)
+    {
+        await EnsureConfirmedPaymentsAsync(cancellationToken);
+
+        var query = PaymentQuery().AsNoTracking();
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+            query = query.Where(x =>
+                x.Appointment.Code.Contains(term) ||
+                x.Appointment.Patient.Dni.Contains(term) ||
+                x.Appointment.Patient.FullName.Contains(term));
+        }
+
+        if (Enum.TryParse<PaymentStatus>(status, true, out var parsedStatus))
+            query = query.Where(x => x.Status == parsedStatus);
+
+        var rows = await query
+            .OrderBy(x => x.Status == PaymentStatus.Pagado)
+            .ThenBy(x => x.Appointment.Slot.StartAt)
+            .ToListAsync(cancellationToken);
+        return rows.Select(ToCashierDto).ToList();
+    }
+
+    public async Task<(CashierPaymentDto? Payment, string? Error)> RegisterCashAsync(
+        Guid paymentId,
+        Guid cashierId,
+        string? notes,
+        CancellationToken cancellationToken = default)
+    {
+        if (notes?.Length > 500) return (null, "La observación no puede superar 500 caracteres.");
+
+        var payment = await PaymentQuery().FirstOrDefaultAsync(x => x.Id == paymentId, cancellationToken);
+        if (payment is null) return (null, "Pago no encontrado.");
+        if (payment.Status == PaymentStatus.Pagado)
+            return (null, "El pago ya fue registrado.");
+
+        foreach (var attempt in payment.Attempts.Where(x => x.Status == PaymentAttemptStatus.Creado))
+        {
+            attempt.Status = PaymentAttemptStatus.Reemplazado;
+            attempt.CompletedAt = PeruClock.Now;
+            attempt.FailureReason = "El pago se registró en efectivo por Caja.";
+        }
+
+        MarkPaid(payment, null, null, PaymentMethod.Efectivo, cashierId);
+        payment.Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+        await db.SaveChangesAsync(cancellationToken);
+        return (ToCashierDto(payment), null);
+    }
+
+    public async Task<(CashierPaymentDto? Payment, string? Error)> VerifyPayPalAsync(
+        Guid paymentId,
+        CancellationToken cancellationToken = default)
+    {
+        var payment = await PaymentQuery().FirstOrDefaultAsync(x => x.Id == paymentId, cancellationToken);
+        if (payment is null) return (null, "Pago no encontrado.");
+        if (payment.Status == PaymentStatus.Pagado) return (ToCashierDto(payment), null);
+
+        var attempt = payment.Attempts.OrderByDescending(x => x.AttemptNumber).FirstOrDefault();
+        if (attempt is null) return (null, "Este pago todavía no tiene una orden de PayPal.");
+
+        PayPalOrderResult result;
+        try
+        {
+            result = await payPal.GetOrderAsync(attempt.ProviderOrderId, cancellationToken);
+        }
+        catch (PayPalGatewayException exception)
+        {
+            payment.Status = PaymentStatus.Fallido;
+            payment.FailureReason = GatewayMessage(exception);
+            payment.UpdatedAt = PeruClock.Now;
+            await db.SaveChangesAsync(cancellationToken);
+            return (ToCashierDto(payment), payment.FailureReason);
+        }
+
+        if (string.Equals(result.Status, "APPROVED", StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                result = await payPal.CaptureOrderAsync(
+                    attempt.ProviderOrderId,
+                    $"cashier-capture-{attempt.Id:N}",
+                    cancellationToken);
+            }
+            catch (PayPalGatewayException exception)
+            {
+                await MarkFailedAsync(attempt, GatewayMessage(exception), cancellationToken);
+                return (ToCashierDto(payment), payment.FailureReason);
+            }
+        }
+
+        if (string.Equals(result.Status, "COMPLETED", StringComparison.OrdinalIgnoreCase))
+        {
+            var validationError = ValidateCompletedPayment(payment, result);
+            if (validationError is not null)
+            {
+                await MarkFailedAsync(attempt, validationError, cancellationToken);
+                return (ToCashierDto(payment), validationError);
+            }
+
+            MarkPaid(payment, attempt, result.CaptureId!, PaymentMethod.PayPal, null);
+        }
+        else if (string.Equals(result.Status, "VOIDED", StringComparison.OrdinalIgnoreCase))
+        {
+            attempt.Status = PaymentAttemptStatus.Fallido;
+            attempt.FailureReason = "PayPal informó que la orden fue anulada.";
+            attempt.CompletedAt = PeruClock.Now;
+            payment.Status = PaymentStatus.Fallido;
+            payment.FailureReason = attempt.FailureReason;
+            payment.UpdatedAt = PeruClock.Now;
+        }
+        else
+        {
+            payment.Status = PaymentStatus.EnProceso;
+            payment.FailureReason = null;
+            payment.UpdatedAt = PeruClock.Now;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        return (ToCashierDto(payment), null);
+    }
+
+    private async Task<(PayPalLinkDto? Link, string? Error)> CreatePayPalLinkAsync(
+        Payment payment,
+        CancellationToken cancellationToken)
+    {
+        if (!CanPay(payment)) return (null, "Esta cita no admite un pago en este momento.");
+        if (payment.Status == PaymentStatus.Pagado) return (null, "La cita ya está pagada.");
+
+        var attemptNumber = payment.Attempts.Count == 0
+            ? 1
+            : payment.Attempts.Max(x => x.AttemptNumber) + 1;
+        var attemptId = Guid.NewGuid();
+        var frontendUrl = (configuration["App:FrontendUrl"] ?? "http://localhost:4200").TrimEnd('/');
+        PayPalOrderResult order;
+        try
+        {
+            order = await payPal.CreateOrderAsync(
+                payment.Amount,
+                payment.Currency,
+                payment.Id.ToString("N"),
+                $"Cita {payment.Appointment.Code} - {payment.Appointment.Slot.Professional.Specialty.Name}",
+                $"{frontendUrl}/app/payments/paypal-return",
+                $"{frontendUrl}/app/payments/paypal-return?cancelled=true",
+                $"payment-{attemptId:N}",
+                cancellationToken);
+        }
+        catch (PayPalGatewayException exception)
+        {
+            payment.Status = PaymentStatus.Fallido;
+            payment.FailureReason = GatewayMessage(exception);
+            payment.UpdatedAt = PeruClock.Now;
+            await db.SaveChangesAsync(cancellationToken);
+            return (null, payment.FailureReason);
+        }
+
+        if (string.IsNullOrWhiteSpace(order.OrderId) || string.IsNullOrWhiteSpace(order.ApprovalUrl))
+        {
+            payment.Status = PaymentStatus.Fallido;
+            payment.FailureReason = "PayPal no devolvió un enlace de aprobación válido.";
+            payment.UpdatedAt = PeruClock.Now;
+            await db.SaveChangesAsync(cancellationToken);
+            return (null, payment.FailureReason);
+        }
+
+        var now = PeruClock.Now;
+        foreach (var current in payment.Attempts.Where(x => x.Status == PaymentAttemptStatus.Creado))
+        {
+            current.Status = PaymentAttemptStatus.Reemplazado;
+            current.CompletedAt = now;
+            current.FailureReason = "Se generó un nuevo enlace de PayPal.";
+        }
+
+        var attempt = new PaymentAttempt
+        {
+            Id = attemptId,
+            Payment = payment,
+            AttemptNumber = attemptNumber,
+            ProviderOrderId = order.OrderId,
+            ApprovalUrl = order.ApprovalUrl,
+            Status = PaymentAttemptStatus.Creado,
+            CreatedAt = now
+        };
+        payment.Attempts.Add(attempt);
+        payment.Status = PaymentStatus.EnProceso;
+        payment.Method = PaymentMethod.PayPal;
+        payment.FailureReason = null;
+        payment.UpdatedAt = now;
+        await db.SaveChangesAsync(cancellationToken);
+
+        return (new PayPalLinkDto(
+            payment.Id,
+            attempt.ProviderOrderId,
+            attempt.ApprovalUrl,
+            payment.Status.ToString(),
+            payment.Amount,
+            payment.Currency), null);
+    }
+
+    private async Task<Payment> EnsurePaymentAsync(Appointment appointment, CancellationToken cancellationToken)
+    {
+        if (appointment.Payment is not null) return appointment.Payment;
+
+        appointment.Payment = new Payment
+        {
+            AppointmentId = appointment.Id,
+            Appointment = appointment,
+            Amount = appointment.Slot.Professional.Specialty.Price,
+            Currency = settings.Currency.ToUpperInvariant()
+        };
+        await db.SaveChangesAsync(cancellationToken);
+        return appointment.Payment;
+    }
+
+    private async Task EnsureConfirmedPaymentsAsync(CancellationToken cancellationToken)
+    {
+        var missing = await db.Appointments
+            .Include(x => x.Slot).ThenInclude(x => x.Professional).ThenInclude(x => x.Specialty)
+            .Where(x => x.Status == AppointmentStatus.Confirmada &&
+                        x.AttendanceStatus == AttendanceConfirmationStatus.Confirmada &&
+                        x.Payment == null)
+            .ToListAsync(cancellationToken);
+        if (missing.Count == 0) return;
+
+        foreach (var appointment in missing)
+        {
+            appointment.Payment = new Payment
+            {
+                AppointmentId = appointment.Id,
+                Amount = appointment.Slot.Professional.Specialty.Price,
+                Currency = settings.Currency.ToUpperInvariant()
+            };
+        }
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private IQueryable<Appointment> PatientAppointmentQuery(Guid patientId, Guid appointmentId) =>
+        db.Appointments
+            .Include(x => x.Patient)
+            .Include(x => x.Slot).ThenInclude(x => x.Professional).ThenInclude(x => x.Specialty)
+            .Include(x => x.Payment).ThenInclude(x => x!.Attempts)
+            .Where(x => x.Id == appointmentId && x.PatientId == patientId);
+
+    private IQueryable<Payment> PaymentQuery() =>
+        db.Payments
+            .Include(x => x.Attempts)
+            .Include(x => x.Appointment).ThenInclude(x => x.Patient)
+            .Include(x => x.Appointment).ThenInclude(x => x.Slot).ThenInclude(x => x.Professional).ThenInclude(x => x.Specialty);
+
+    private static void MarkPaid(
+        Payment payment,
+        PaymentAttempt? attempt,
+        string? captureId,
+        PaymentMethod method,
+        Guid? cashierId)
+    {
+        var now = PeruClock.Now;
+        if (attempt is not null)
+        {
+            attempt.Status = PaymentAttemptStatus.Capturado;
+            attempt.CaptureId = captureId;
+            attempt.CompletedAt = now;
+            attempt.FailureReason = null;
+        }
+
+        payment.Status = PaymentStatus.Pagado;
+        payment.Method = method;
+        payment.RegisteredByCashierId = cashierId;
+        payment.PaidAt = now;
+        payment.UpdatedAt = now;
+        payment.FailureReason = null;
+        payment.ReceiptNumber ??= $"PAG-{now:yyyy}-{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}";
+    }
+
+    private async Task MarkFailedAsync(
+        PaymentAttempt attempt,
+        string reason,
+        CancellationToken cancellationToken)
+    {
+        var now = PeruClock.Now;
+        attempt.Status = PaymentAttemptStatus.Fallido;
+        attempt.FailureReason = reason;
+        attempt.CompletedAt = now;
+        attempt.Payment.Status = PaymentStatus.Fallido;
+        attempt.Payment.FailureReason = reason;
+        attempt.Payment.UpdatedAt = now;
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private static string? ValidateCompletedPayment(Payment payment, PayPalOrderResult result)
+    {
+        if (!string.Equals(result.Status, "COMPLETED", StringComparison.OrdinalIgnoreCase))
+            return $"PayPal informó el estado {result.Status}; el pago todavía no está completado.";
+        if (string.IsNullOrWhiteSpace(result.CaptureId))
+            return "PayPal indicó que la orden terminó, pero no devolvió el identificador de captura.";
+        if (result.CapturedAmount != payment.Amount ||
+            !string.Equals(result.CapturedCurrency, payment.Currency, StringComparison.OrdinalIgnoreCase))
+            return "El monto o la moneda confirmados por PayPal no coinciden con la cita.";
+        return null;
+    }
+
+    private string GatewayMessage(PayPalGatewayException exception)
+    {
+        logger.LogWarning(exception, "La operación de PayPal falló. DebugId: {DebugId}", exception.DebugId);
+        if (exception.Message.StartsWith("PayPal Sandbox aún", StringComparison.Ordinal)) return exception.Message;
+        return string.IsNullOrWhiteSpace(exception.DebugId)
+            ? "PayPal no pudo procesar la operación. Intenta nuevamente o comunícate con Caja."
+            : $"PayPal no pudo procesar la operación (referencia {exception.DebugId}).";
+    }
+
+    private static bool CanPay(Payment payment) =>
+        payment.Appointment.Status == AppointmentStatus.Confirmada &&
+        payment.Appointment.AttendanceStatus == AttendanceConfirmationStatus.Confirmada &&
+        payment.Appointment.Slot.StartAt > DateTimeOffset.UtcNow;
+
+    public static PaymentSummaryDto ToSummary(Payment payment)
+    {
+        var latest = payment.Attempts.OrderByDescending(x => x.AttemptNumber).FirstOrDefault();
+        return new PaymentSummaryDto(
+            payment.Id,
+            payment.Status.ToString(),
+            payment.Method.ToString(),
+            payment.Amount,
+            payment.Currency,
+            latest?.Status == PaymentAttemptStatus.Creado ? latest.ApprovalUrl : null,
+            payment.ReceiptNumber,
+            payment.FailureReason,
+            payment.PaidAt,
+            CanPay(payment) && payment.Status != PaymentStatus.Pagado);
+    }
+
+    private static CashierPaymentDto ToCashierDto(Payment payment)
+    {
+        var latest = payment.Attempts.OrderByDescending(x => x.AttemptNumber).FirstOrDefault();
+        var appointment = payment.Appointment;
+        return new CashierPaymentDto(
+            payment.Id,
+            appointment.Id,
+            appointment.Code,
+            appointment.Patient.FullName,
+            appointment.Patient.Dni,
+            appointment.Patient.Email,
+            appointment.Slot.Professional.Specialty.Name,
+            appointment.Slot.Professional.FullName,
+            appointment.Slot.StartAt,
+            payment.Amount,
+            payment.Currency,
+            payment.Status.ToString(),
+            payment.Method.ToString(),
+            latest?.ProviderOrderId,
+            latest?.Status == PaymentAttemptStatus.Creado ? latest.ApprovalUrl : null,
+            payment.ReceiptNumber,
+            payment.FailureReason,
+            payment.PaidAt);
+    }
+}

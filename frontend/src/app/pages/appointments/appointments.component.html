@@ -86,6 +86,20 @@
               </button>
             </div>
           </div>
+
+          <div class="payment-panel" *ngIf="item.attendanceStatus === 'Confirmada' && item.payment as payment">
+            <div>
+              <small>Pago de la cita</small>
+              <b class="payment-state" [ngClass]="paymentClass(item)">{{ paymentLabel(item) }}</b>
+              <span>{{ payment.currency }} {{ payment.amount | number:'1.2-2' }}</span>
+              <small *ngIf="payment.receiptNumber">Comprobante: {{ payment.receiptNumber }}</small>
+              <small class="payment-error" *ngIf="payment.failureReason">{{ payment.failureReason }}</small>
+            </div>
+            <button *ngIf="payment.canPay" class="btn btn-paypal" type="button"
+                    [disabled]="processingPaymentId === item.id" (click)="payWithPayPal(item)">
+              {{ processingPaymentId === item.id ? 'Generando enlace...' : (payment.approvalUrl ? 'Continuar en PayPal' : 'Pagar con PayPal') }}
+            </button>
+          </div>
         </article>
       </div>
 

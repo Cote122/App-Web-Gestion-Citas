@@ -4,7 +4,8 @@
       <small>BIENVENIDO</small>
       <h2>{{ current.fullName }}</h2>
       <p *ngIf="current.role === 'Paciente'">Consulta disponibilidad, reserva, reprograma o cancela tus citas desde un solo lugar.</p>
-      <p *ngIf="current.role !== 'Paciente'">La autenticación por rol ya está habilitada. Los módulos internos se implementarán por Sprint.</p>
+      <p *ngIf="current.role === 'Caja'">Consulta y valida los pagos de las citas confirmadas por los pacientes.</p>
+      <p *ngIf="current.role !== 'Paciente' && current.role !== 'Caja'">Accede a las funciones internas habilitadas para tu rol.</p>
     </div>
     <a *ngIf="current.role === 'Paciente'" class="btn" routerLink="/app/book">Agendar nueva cita</a>
   </section>
@@ -25,7 +26,11 @@
     <a class="card" routerLink="/app/professional/absences"><b>Mis ausencias</b><span>Registra tus vacaciones o licencias y revisa las citas afectadas.</span></a>
   </section>
 
-  <section class="card" *ngIf="current.role !== 'Paciente' && current.role !== 'Administrador' && current.role !== 'Profesional'">
+  <section class="quick" *ngIf="current.role === 'Caja'">
+    <a class="card" routerLink="/app/cashier/payments"><b>Gestión de pagos</b><span>Valida PayPal, genera nuevos enlaces y registra pagos en efectivo.</span></a>
+  </section>
+
+  <section class="card" *ngIf="current.role !== 'Paciente' && current.role !== 'Administrador' && current.role !== 'Profesional' && current.role !== 'Caja'">
     <h3>Base técnica lista</h3>
     <p class="muted">El starter ya identifica tu rol como <b>{{ current.role }}</b>. El siguiente Sprint puede incorporar el menú y las funciones específicas para este perfil.</p>
   </section>

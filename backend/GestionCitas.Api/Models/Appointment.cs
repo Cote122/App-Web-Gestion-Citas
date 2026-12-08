@@ -31,4 +31,6 @@ public class Appointment
 
     public DateTimeOffset CreatedAt { get; set; } = PeruClock.Now;
     public DateTimeOffset? UpdatedAt { get; set; }
+
+    public Payment? Payment { get; set; }
 }

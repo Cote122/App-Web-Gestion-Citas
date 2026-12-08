@@ -192,6 +192,9 @@ public class AdminAppointmentChangeService(AppDbContext db)
                 .ThenInclude(x => x.Slot)
                     .ThenInclude(x => x.Professional)
                         .ThenInclude(x => x.Specialty)
+            .Include(x => x.Appointment)
+                .ThenInclude(x => x.Payment)
+                    .ThenInclude(x => x!.Attempts)
             .Include(x => x.TargetSlot)
             .FirstOrDefaultAsync(x => x.Id == requestId);
     }
@@ -279,10 +282,20 @@ public class AdminAppointmentChangeService(AppDbContext db)
             PatientId = current.PatientId,
             SlotId = newSlot.Id,
             Status = AppointmentStatus.Confirmada,
-            PreviousAppointmentId = current.Id
+            PreviousAppointmentId = current.Id,
+            AttendanceStatus = current.AttendanceStatus,
+            AttendanceRequestedAt = current.AttendanceRequestedAt,
+            AttendanceRespondedAt = current.AttendanceRespondedAt
         };
 
         db.Appointments.Add(replacement);
+
+        if (current.Payment is not null)
+        {
+            current.Payment.AppointmentId = replacement.Id;
+            current.Payment.Appointment = replacement;
+            replacement.Payment = current.Payment;
+        }
 
         db.AppointmentAuditLogs.Add(new AppointmentAuditLog
         {

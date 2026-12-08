@@ -114,6 +114,26 @@ h3 { margin: 0; color: var(--primary-dark); }
   border-radius: 10px;
   background: #f8fbfe;
 }
+.payment-panel {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  padding: 13px;
+  border: 1px solid #c8d7e6;
+  border-radius: 10px;
+  background: #f7fbff;
+}
+.payment-panel small,
+.payment-panel span { display: block; color: var(--muted); margin-top: 3px; }
+.payment-state { display: block; margin-top: 3px; }
+.payment-paid { color: var(--success); }
+.payment-failed,
+.payment-error { color: #b42318 !important; }
+.payment-pending { color: #8a5a00; }
+.btn-paypal { background: #ffc439; color: #111820; border-color: #e3a900; }
+.btn-paypal:hover { background: #f4b91f; }
 .attendance-panel small {
   margin: 0 0 3px;
 }
@@ -188,7 +208,8 @@ h3 { margin: 0; color: var(--primary-dark); }
 @media (max-width: 650px) {
   .head,
   .section-title,
-  .attendance-panel {
+  .attendance-panel,
+  .payment-panel {
     align-items: stretch;
     flex-direction: column;
   }

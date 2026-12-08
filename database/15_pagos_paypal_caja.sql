@@ -1,0 +1,108 @@
+/*
+  Pagos de citas con PayPal Sandbox y registro de efectivo por Caja.
+  Script idempotente: crea tablas, índices y completa pagos pendientes para
+  citas cuya asistencia ya fue confirmada antes del despliegue.
+*/
+SET XACT_ABORT ON;
+
+BEGIN TRY
+    BEGIN TRANSACTION;
+
+    IF OBJECT_ID(N'dbo.Payments', N'U') IS NULL
+    BEGIN
+        CREATE TABLE dbo.Payments
+        (
+            Id UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_Payments PRIMARY KEY,
+            AppointmentId UNIQUEIDENTIFIER NOT NULL,
+            Amount DECIMAL(10,2) NOT NULL,
+            Currency NVARCHAR(3) NOT NULL CONSTRAINT DF_Payments_Currency DEFAULT N'USD',
+            Status NVARCHAR(20) NOT NULL CONSTRAINT DF_Payments_Status DEFAULT N'Pendiente',
+            Method NVARCHAR(20) NOT NULL CONSTRAINT DF_Payments_Method DEFAULT N'Pendiente',
+            ReceiptNumber NVARCHAR(40) NULL,
+            FailureReason NVARCHAR(500) NULL,
+            Notes NVARCHAR(500) NULL,
+            RegisteredByCashierId UNIQUEIDENTIFIER NULL,
+            CreatedAt DATETIMEOFFSET NOT NULL CONSTRAINT DF_Payments_CreatedAt
+                DEFAULT SWITCHOFFSET(SYSDATETIMEOFFSET(), '-05:00'),
+            UpdatedAt DATETIMEOFFSET NULL,
+            PaidAt DATETIMEOFFSET NULL,
+            CONSTRAINT FK_Payments_Appointments FOREIGN KEY (AppointmentId)
+                REFERENCES dbo.Appointments(Id),
+            CONSTRAINT FK_Payments_Cashier FOREIGN KEY (RegisteredByCashierId)
+                REFERENCES dbo.Users(Id),
+            CONSTRAINT CK_Payments_Amount CHECK (Amount >= 0),
+            CONSTRAINT CK_Payments_Currency CHECK (LEN(Currency) = 3),
+            CONSTRAINT CK_Payments_Status CHECK (Status IN (N'Pendiente', N'EnProceso', N'Pagado', N'Fallido')),
+            CONSTRAINT CK_Payments_Method CHECK (Method IN (N'Pendiente', N'PayPal', N'Efectivo')),
+            CONSTRAINT CK_Payments_PaidData CHECK
+            (
+                (Status = N'Pagado' AND Method <> N'Pendiente' AND PaidAt IS NOT NULL AND ReceiptNumber IS NOT NULL)
+                OR Status <> N'Pagado'
+            )
+        );
+    END;
+
+    IF COL_LENGTH(N'dbo.Payments', N'Notes') IS NULL
+        ALTER TABLE dbo.Payments ADD Notes NVARCHAR(500) NULL;
+
+    IF OBJECT_ID(N'dbo.PaymentAttempts', N'U') IS NULL
+    BEGIN
+        CREATE TABLE dbo.PaymentAttempts
+        (
+            Id UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_PaymentAttempts PRIMARY KEY,
+            PaymentId UNIQUEIDENTIFIER NOT NULL,
+            AttemptNumber INT NOT NULL,
+            ProviderOrderId NVARCHAR(64) NOT NULL,
+            ApprovalUrl NVARCHAR(1200) NOT NULL,
+            CaptureId NVARCHAR(64) NULL,
+            Status NVARCHAR(20) NOT NULL CONSTRAINT DF_PaymentAttempts_Status DEFAULT N'Creado',
+            FailureReason NVARCHAR(500) NULL,
+            CreatedAt DATETIMEOFFSET NOT NULL CONSTRAINT DF_PaymentAttempts_CreatedAt
+                DEFAULT SWITCHOFFSET(SYSDATETIMEOFFSET(), '-05:00'),
+            CompletedAt DATETIMEOFFSET NULL,
+            CONSTRAINT FK_PaymentAttempts_Payments FOREIGN KEY (PaymentId)
+                REFERENCES dbo.Payments(Id),
+            CONSTRAINT CK_PaymentAttempts_Number CHECK (AttemptNumber > 0),
+            CONSTRAINT CK_PaymentAttempts_Status CHECK
+                (Status IN (N'Creado', N'Capturado', N'Fallido', N'Cancelado', N'Reemplazado'))
+        );
+    END;
+
+    IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.Payments') AND name = N'UX_Payments_AppointmentId')
+        CREATE UNIQUE INDEX UX_Payments_AppointmentId ON dbo.Payments(AppointmentId);
+
+    IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.Payments') AND name = N'UX_Payments_ReceiptNumber')
+        CREATE UNIQUE INDEX UX_Payments_ReceiptNumber ON dbo.Payments(ReceiptNumber) WHERE ReceiptNumber IS NOT NULL;
+
+    IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.PaymentAttempts') AND name = N'UX_PaymentAttempts_ProviderOrderId')
+        CREATE UNIQUE INDEX UX_PaymentAttempts_ProviderOrderId ON dbo.PaymentAttempts(ProviderOrderId);
+
+    IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.PaymentAttempts') AND name = N'UX_PaymentAttempts_Payment_Number')
+        CREATE UNIQUE INDEX UX_PaymentAttempts_Payment_Number ON dbo.PaymentAttempts(PaymentId, AttemptNumber);
+
+    INSERT INTO dbo.Payments
+    (
+        Id, AppointmentId, Amount, Currency, Status, Method, CreatedAt
+    )
+    SELECT
+        NEWID(), a.Id, s.Price, N'USD', N'Pendiente', N'Pendiente',
+        SWITCHOFFSET(SYSDATETIMEOFFSET(), '-05:00')
+    FROM dbo.Appointments a
+    INNER JOIN dbo.AvailabilitySlots av ON av.Id = a.SlotId
+    INNER JOIN dbo.Professionals p ON p.Id = av.ProfessionalId
+    INNER JOIN dbo.Specialties s ON s.Id = p.SpecialtyId
+    WHERE a.Status = N'Confirmada'
+      AND a.AttendanceStatus = N'Confirmada'
+      AND NOT EXISTS (SELECT 1 FROM dbo.Payments pay WHERE pay.AppointmentId = a.Id);
+
+    COMMIT TRANSACTION;
+
+    SELECT
+        CASE WHEN OBJECT_ID(N'dbo.Payments', N'U') IS NOT NULL THEN N'OK' ELSE N'FALTA' END AS Payments,
+        CASE WHEN OBJECT_ID(N'dbo.PaymentAttempts', N'U') IS NOT NULL THEN N'OK' ELSE N'FALTA' END AS PaymentAttempts,
+        (SELECT COUNT(*) FROM dbo.Payments) AS PagosRegistrados;
+END TRY
+BEGIN CATCH
+    IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+    THROW;
+END CATCH;

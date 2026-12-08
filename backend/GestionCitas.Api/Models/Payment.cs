@@ -1,0 +1,65 @@
+using System.ComponentModel.DataAnnotations;
+using GestionCitas.Api.Common;
+
+namespace GestionCitas.Api.Models;
+
+public class Payment
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    public Guid AppointmentId { get; set; }
+    public Appointment Appointment { get; set; } = null!;
+
+    public decimal Amount { get; set; }
+
+    [MaxLength(3)]
+    public string Currency { get; set; } = "USD";
+
+    public PaymentStatus Status { get; set; } = PaymentStatus.Pendiente;
+    public PaymentMethod Method { get; set; } = PaymentMethod.Pendiente;
+
+    [MaxLength(40)]
+    public string? ReceiptNumber { get; set; }
+
+    [MaxLength(500)]
+    public string? FailureReason { get; set; }
+
+    [MaxLength(500)]
+    public string? Notes { get; set; }
+
+    public Guid? RegisteredByCashierId { get; set; }
+    public User? RegisteredByCashier { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; } = PeruClock.Now;
+    public DateTimeOffset? UpdatedAt { get; set; }
+    public DateTimeOffset? PaidAt { get; set; }
+
+    public ICollection<PaymentAttempt> Attempts { get; set; } = [];
+}
+
+public class PaymentAttempt
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    public Guid PaymentId { get; set; }
+    public Payment Payment { get; set; } = null!;
+
+    public int AttemptNumber { get; set; }
+
+    [MaxLength(64)]
+    public string ProviderOrderId { get; set; } = string.Empty;
+
+    [MaxLength(1200)]
+    public string ApprovalUrl { get; set; } = string.Empty;
+
+    [MaxLength(64)]
+    public string? CaptureId { get; set; }
+
+    public PaymentAttemptStatus Status { get; set; } = PaymentAttemptStatus.Creado;
+
+    [MaxLength(500)]
+    public string? FailureReason { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; } = PeruClock.Now;
+    public DateTimeOffset? CompletedAt { get; set; }
+}

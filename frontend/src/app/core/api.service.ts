@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { AbsenceType, AdminProfessional, AdminSpecialty, AdminUser, AffectedAppointment, Appointment, AvailabilitySlot, CreateAbsenceResponse, MedicalRecord, Professional, ProfessionalAbsence, ProfessionalAgendaItem, ProfessionalAppointmentDetail, ProfessionalSchedule, RoleDefinition, Specialty, UserRole, WaitlistItem, WaitlistResponse, WeeklyScheduleEntry } from '../models/models';
+import { AbsenceType, AdminProfessional, AdminSpecialty, AdminUser, AffectedAppointment, Appointment, AvailabilitySlot, CashierPayment, CreateAbsenceResponse, MedicalRecord, PayPalLink, PaymentSummary, Professional, ProfessionalAbsence, ProfessionalAgendaItem, ProfessionalAppointmentDetail, ProfessionalSchedule, RoleDefinition, Specialty, UserRole, WaitlistItem, WaitlistResponse, WeeklyScheduleEntry } from '../models/models';
 import { Observable } from 'rxjs';
 import { MedicalDocument, MedicalDocumentLimits } from '../models/models';
 import { ClinicalResult, ClinicalResultFile, SaveClinicalResult } from '../models/models';
@@ -98,6 +98,38 @@ export class ApiService {
 
   respondAttendance(id: string, response: 'Confirmada' | 'NoAsistira') {
     return this.http.put<Appointment>(`/api/appointments/${id}/attendance`, { response });
+  }
+
+  appointmentPayment(appointmentId: string) {
+    return this.http.get<PaymentSummary>(`/api/payments/appointments/${appointmentId}`);
+  }
+
+  createPatientPayPalLink(appointmentId: string) {
+    return this.http.post<PayPalLink>(`/api/payments/appointments/${appointmentId}/paypal-link`, {});
+  }
+
+  capturePayPal(orderId: string) {
+    return this.http.post<PaymentSummary>(`/api/payments/paypal/${encodeURIComponent(orderId)}/capture`, {});
+  }
+
+  cancelPayPal(orderId: string) {
+    return this.http.post<PaymentSummary>(`/api/payments/paypal/${encodeURIComponent(orderId)}/cancel`, {});
+  }
+
+  cashierPayments(search = '', status = '') {
+    return this.http.get<CashierPayment[]>('/api/cashier/payments', { params: { search, status } });
+  }
+
+  cashierCreatePayPalLink(paymentId: string) {
+    return this.http.post<PayPalLink>(`/api/cashier/payments/${paymentId}/paypal-link`, {});
+  }
+
+  cashierVerifyPayPal(paymentId: string) {
+    return this.http.post<CashierPayment>(`/api/cashier/payments/${paymentId}/verify`, {});
+  }
+
+  cashierRegisterCash(paymentId: string, notes: string | null) {
+    return this.http.post<CashierPayment>(`/api/cashier/payments/${paymentId}/cash`, { notes });
   }
 
   joinWaitlist(slotId: string) {

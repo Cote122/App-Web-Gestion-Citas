@@ -171,6 +171,52 @@ export interface CreateAbsenceResponse {
 
 export type AttendanceStatus = 'Pendiente' | 'Confirmada' | 'NoAsistira';
 
+export type PaymentStatus = 'Pendiente' | 'EnProceso' | 'Pagado' | 'Fallido';
+export type PaymentMethod = 'Pendiente' | 'PayPal' | 'Efectivo';
+
+export interface PaymentSummary {
+  id: string;
+  status: PaymentStatus;
+  method: PaymentMethod;
+  amount: number;
+  currency: string;
+  approvalUrl?: string | null;
+  receiptNumber?: string | null;
+  failureReason?: string | null;
+  paidAt?: string | null;
+  canPay: boolean;
+}
+
+export interface PayPalLink {
+  paymentId: string;
+  orderId: string;
+  approvalUrl: string;
+  status: PaymentStatus;
+  amount: number;
+  currency: string;
+}
+
+export interface CashierPayment {
+  id: string;
+  appointmentId: string;
+  appointmentCode: string;
+  patient: string;
+  patientDni: string;
+  patientEmail: string;
+  specialty: string;
+  professional: string;
+  startAt: string;
+  amount: number;
+  currency: string;
+  status: PaymentStatus;
+  method: PaymentMethod;
+  providerOrderId?: string | null;
+  approvalUrl?: string | null;
+  receiptNumber?: string | null;
+  failureReason?: string | null;
+  paidAt?: string | null;
+}
+
 export interface Appointment {
   rescheduling: { maximum: number; used: number; remaining: number; canReschedule: boolean; historyComplete: boolean } | null;
   id: string;
@@ -188,6 +234,7 @@ export interface Appointment {
   attendanceStatus: AttendanceStatus;
   attendanceRequestedAt?: string | null;
   attendanceRespondedAt?: string | null;
+  payment?: PaymentSummary | null;
 }
 
 export interface ProfessionalPatient {

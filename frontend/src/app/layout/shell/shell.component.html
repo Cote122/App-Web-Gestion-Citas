@@ -18,6 +18,7 @@
       <a *ngIf="isProfessional()" routerLink="/app/agenda" routerLinkActive="active">Mi agenda</a>
       <a *ngIf="isProfessional()" routerLink="/app/professional/absences" routerLinkActive="active">Mis ausencias</a>
       <a *ngIf="isProfessional()" routerLink="/app/professional/change-requests" routerLinkActive="active">Solicitudes</a>
+      <a *ngIf="isCashier()" routerLink="/app/cashier/payments" routerLinkActive="active">Gestión de pagos</a>
       <a routerLink="/app/profile" routerLinkActive="active">Mi perfil</a>
     </nav>
     <button class="logout" (click)="logout()">Cerrar sesión</button>

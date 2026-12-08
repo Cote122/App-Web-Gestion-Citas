@@ -6,12 +6,17 @@ using GestionCitas.Api.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Options;
+using GestionCitas.Api.Services.Payments;
 
 namespace GestionCitas.Api.Services;
 
-public class AppointmentService(AppDbContext db, IOptions<AppointmentPolicyOptions>? options = null)
+public class AppointmentService(
+    AppDbContext db,
+    IOptions<AppointmentPolicyOptions>? options = null,
+    IOptions<PayPalOptions>? payPalOptions = null)
 {
     private readonly PatientReschedulingPolicy policy = new(db, options ?? Options.Create(new AppointmentPolicyOptions()));
+    private readonly string paymentCurrency = (payPalOptions?.Value.Currency ?? "USD").ToUpperInvariant();
     public async Task<(AppointmentDto? Appointment, string? Error)> CreateAsync(Guid patientId, Guid slotId)
     {
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
@@ -61,6 +66,8 @@ public class AppointmentService(AppDbContext db, IOptions<AppointmentPolicyOptio
             .Include(x => x.Slot)
                 .ThenInclude(x => x.Professional)
                 .ThenInclude(x => x.Specialty)
+            .Include(x => x.Payment)
+                .ThenInclude(x => x!.Attempts)
             .OrderByDescending(x => x.Slot.StartAt)
             .ToListAsync();
 
@@ -143,6 +150,8 @@ public class AppointmentService(AppDbContext db, IOptions<AppointmentPolicyOptio
             .Include(x => x.Slot)
                 .ThenInclude(x => x.Professional)
                 .ThenInclude(x => x.Specialty)
+            .Include(x => x.Payment)
+                .ThenInclude(x => x!.Attempts)
             .FirstOrDefaultAsync(x => x.Id == appointmentId && x.PatientId == patientId);
 
         if (current is null) return (null, "Cita no encontrada.");
@@ -188,9 +197,19 @@ public class AppointmentService(AppDbContext db, IOptions<AppointmentPolicyOptio
             PatientId = patientId,
             SlotId = newSlot.Id,
             Status = AppointmentStatus.Confirmada,
-            PreviousAppointmentId = current.Id
+            PreviousAppointmentId = current.Id,
+            AttendanceStatus = current.AttendanceStatus,
+            AttendanceRequestedAt = current.AttendanceRequestedAt,
+            AttendanceRespondedAt = current.AttendanceRespondedAt
         };
         db.Appointments.Add(replacement);
+
+        if (current.Payment is not null)
+        {
+            current.Payment.AppointmentId = replacement.Id;
+            current.Payment.Appointment = replacement;
+            replacement.Payment = current.Payment;
+        }
 
         db.AppointmentAuditLogs.Add(new AppointmentAuditLog
         {
@@ -243,6 +262,8 @@ public class AppointmentService(AppDbContext db, IOptions<AppointmentPolicyOptio
             .Include(x => x.Slot)
                 .ThenInclude(x => x.Professional)
                 .ThenInclude(x => x.Specialty)
+            .Include(x => x.Payment)
+                .ThenInclude(x => x!.Attempts)
             .FirstOrDefaultAsync(x => x.Id == appointmentId && x.PatientId == patientId);
 
         if (appointment is null)
@@ -270,6 +291,16 @@ public class AppointmentService(AppDbContext db, IOptions<AppointmentPolicyOptio
         appointment.AttendanceStatus = status;
         appointment.AttendanceRespondedAt = now;
         appointment.UpdatedAt = now;
+
+        if (status == AttendanceConfirmationStatus.Confirmada && appointment.Payment is null)
+        {
+            appointment.Payment = new Payment
+            {
+                AppointmentId = appointment.Id,
+                Amount = appointment.Slot.Professional.Specialty.Price,
+                Currency = paymentCurrency
+            };
+        }
 
         db.AppointmentAuditLogs.Add(new AppointmentAuditLog
         {
@@ -366,6 +397,7 @@ public class AppointmentService(AppDbContext db, IOptions<AppointmentPolicyOptio
             slot.Professional.Specialty.Price,
             appointment.AttendanceStatus.ToString(),
             appointment.AttendanceRequestedAt,
-            appointment.AttendanceRespondedAt);
+            appointment.AttendanceRespondedAt,
+            appointment.Payment is null ? null : PaymentService.ToSummary(appointment.Payment));
 }
 

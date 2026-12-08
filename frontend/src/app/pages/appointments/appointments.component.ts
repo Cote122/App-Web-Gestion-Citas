@@ -42,6 +42,7 @@ export class AppointmentsComponent implements OnInit {
 
   attendanceAppointment?: Appointment;
   attendanceResponse?: 'Confirmada' | 'NoAsistira';
+  processingPaymentId = '';
 
   constructor(
     private readonly api: ApiService,
@@ -328,6 +329,42 @@ export class AppointmentsComponent implements OnInit {
       case 'Confirmada': return 'attendance-confirmed';
       case 'NoAsistira': return 'attendance-declined';
       default: return 'attendance-pending';
+    }
+  }
+
+  payWithPayPal(item: Appointment): void {
+    if (!item.payment || item.payment.status === 'Pagado') return;
+    if (item.payment.approvalUrl) {
+      window.location.assign(item.payment.approvalUrl);
+      return;
+    }
+
+    this.processingPaymentId = item.id;
+    this.api.createPatientPayPalLink(item.id)
+      .pipe(finalize(() => this.processingPaymentId = ''))
+      .subscribe({
+        next: link => window.location.assign(link.approvalUrl),
+        error: error => this.showAlert(
+          'No se pudo iniciar el pago',
+          error?.error?.message ?? 'PayPal no pudo generar el enlace de pago.'
+        )
+      });
+  }
+
+  paymentLabel(item: Appointment): string {
+    switch (item.payment?.status) {
+      case 'Pagado': return 'Pago confirmado';
+      case 'EnProceso': return 'Pago pendiente en PayPal';
+      case 'Fallido': return 'Pago con inconveniente';
+      default: return 'Pendiente de pago';
+    }
+  }
+
+  paymentClass(item: Appointment): string {
+    switch (item.payment?.status) {
+      case 'Pagado': return 'payment-paid';
+      case 'Fallido': return 'payment-failed';
+      default: return 'payment-pending';
     }
   }
 
