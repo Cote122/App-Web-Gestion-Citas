@@ -42,8 +42,35 @@ BEGIN TRY
         );
     END;
 
+    /* Completa instalaciones parciales o versiones anteriores de Payments. */
+    IF COL_LENGTH(N'dbo.Payments', N'ReceiptNumber') IS NULL
+        ALTER TABLE dbo.Payments ADD ReceiptNumber NVARCHAR(40) NULL;
+
+    IF COL_LENGTH(N'dbo.Payments', N'FailureReason') IS NULL
+        ALTER TABLE dbo.Payments ADD FailureReason NVARCHAR(500) NULL;
+
     IF COL_LENGTH(N'dbo.Payments', N'Notes') IS NULL
         ALTER TABLE dbo.Payments ADD Notes NVARCHAR(500) NULL;
+
+    IF COL_LENGTH(N'dbo.Payments', N'RegisteredByCashierId') IS NULL
+        ALTER TABLE dbo.Payments ADD RegisteredByCashierId UNIQUEIDENTIFIER NULL;
+
+    IF COL_LENGTH(N'dbo.Payments', N'UpdatedAt') IS NULL
+        ALTER TABLE dbo.Payments ADD UpdatedAt DATETIMEOFFSET NULL;
+
+    IF COL_LENGTH(N'dbo.Payments', N'PaidAt') IS NULL
+        ALTER TABLE dbo.Payments ADD PaidAt DATETIMEOFFSET NULL;
+
+    IF NOT EXISTS
+    (
+        SELECT 1
+        FROM sys.foreign_keys
+        WHERE parent_object_id = OBJECT_ID(N'dbo.Payments')
+          AND name = N'FK_Payments_Cashier'
+    )
+        EXEC(N'ALTER TABLE dbo.Payments WITH CHECK
+               ADD CONSTRAINT FK_Payments_Cashier
+               FOREIGN KEY (RegisteredByCashierId) REFERENCES dbo.Users(Id);');
 
     IF OBJECT_ID(N'dbo.PaymentAttempts', N'U') IS NULL
     BEGIN
@@ -111,7 +138,9 @@ BEGIN TRY
         CREATE UNIQUE INDEX UX_Payments_AppointmentId ON dbo.Payments(AppointmentId);
 
     IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.Payments') AND name = N'UX_Payments_ReceiptNumber')
-        CREATE UNIQUE INDEX UX_Payments_ReceiptNumber ON dbo.Payments(ReceiptNumber) WHERE ReceiptNumber IS NOT NULL;
+        EXEC(N'CREATE UNIQUE INDEX UX_Payments_ReceiptNumber
+               ON dbo.Payments(ReceiptNumber)
+               WHERE ReceiptNumber IS NOT NULL;');
 
     IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.PaymentAttempts') AND name = N'UX_PaymentAttempts_ProviderOrderId')
         CREATE UNIQUE INDEX UX_PaymentAttempts_ProviderOrderId ON dbo.PaymentAttempts(ProviderOrderId);
