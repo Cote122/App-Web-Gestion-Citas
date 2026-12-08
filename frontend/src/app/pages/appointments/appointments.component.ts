@@ -269,13 +269,16 @@ export class AppointmentsComponent implements OnInit {
     this.attendanceResponse = undefined;
 
     this.api.respondAttendance(id, response).subscribe({
-      next: () => {
-        this.showAlert(
-          'Confirmación registrada',
-          response === 'Confirmada'
-            ? 'Confirmaste que asistirás a tu cita.'
-            : 'Registramos que no asistirás. La cita no ha sido cancelada automáticamente.'
-        );
+      next: appointment => {
+        if (response === 'Confirmada') {
+          // El pago se ofrece en un modal apenas el paciente confirma su asistencia.
+          this.paymentAppointment = appointment;
+        } else {
+          this.showAlert(
+            'Confirmación registrada',
+            'Registramos que no asistirás. La cita no ha sido cancelada automáticamente.'
+          );
+        }
         this.load();
       },
       error: error => this.showAlert(
