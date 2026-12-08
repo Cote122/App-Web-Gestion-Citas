@@ -42,6 +42,7 @@ export class AppointmentsComponent implements OnInit {
 
   attendanceAppointment?: Appointment;
   attendanceResponse?: 'Confirmada' | 'NoAsistira';
+  paymentAppointment?: Appointment;
   processingPaymentId = '';
 
   constructor(
@@ -349,6 +350,15 @@ export class AppointmentsComponent implements OnInit {
           error?.error?.message ?? 'PayPal no pudo generar el enlace de pago.'
         )
       });
+  }
+
+  openPayment(item: Appointment): void {
+    this.paymentAppointment = item;
+  }
+
+  closePayment(): void {
+    if (this.processingPaymentId) return;
+    this.paymentAppointment = undefined;
   }
 
   paymentLabel(item: Appointment): string {
