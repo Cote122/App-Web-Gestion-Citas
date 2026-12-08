@@ -16,48 +16,74 @@ public class PayPalGateway(
     private readonly PayPalOptions settings = options.Value;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
+    public async Task<string> CreateBrowserSafeClientTokenAsync(
+        CancellationToken cancellationToken = default)
+    {
+        EnsureConfigured();
+        return await OAuthTokenAsync(
+            new Dictionary<string, string>
+            {
+                ["grant_type"] = "client_credentials",
+                ["response_type"] = "client_token",
+                ["intent"] = "sdk_init"
+            },
+            "PayPal no devolvió un token válido para inicializar el checkout.",
+            cancellationToken);
+    }
+
     public async Task<PayPalOrderResult> CreateOrderAsync(
         decimal amount,
         string currency,
         string referenceId,
         string description,
-        string returnUrl,
-        string cancelUrl,
+        string? returnUrl,
+        string? cancelUrl,
         string idempotencyKey,
         CancellationToken cancellationToken = default)
     {
-        var body = new
+        var purchaseUnits = new[]
         {
-            intent = "CAPTURE",
-            purchase_units = new[]
+            new
             {
-                new
+                reference_id = referenceId,
+                custom_id = referenceId,
+                description,
+                amount = new
                 {
-                    reference_id = referenceId,
-                    custom_id = referenceId,
-                    description,
-                    amount = new
-                    {
-                        currency_code = currency,
-                        value = amount.ToString("0.00", CultureInfo.InvariantCulture)
-                    }
-                }
-            },
-            payment_source = new
-            {
-                paypal = new
-                {
-                    experience_context = new
-                    {
-                        payment_method_preference = "IMMEDIATE_PAYMENT_REQUIRED",
-                        landing_page = "LOGIN",
-                        user_action = "PAY_NOW",
-                        return_url = returnUrl,
-                        cancel_url = cancelUrl
-                    }
+                    currency_code = currency,
+                    value = amount.ToString("0.00", CultureInfo.InvariantCulture)
                 }
             }
         };
+
+        object body = new
+        {
+            intent = "CAPTURE",
+            purchase_units = purchaseUnits
+        };
+
+        if (!string.IsNullOrWhiteSpace(returnUrl) && !string.IsNullOrWhiteSpace(cancelUrl))
+        {
+            body = new
+            {
+                intent = "CAPTURE",
+                purchase_units = purchaseUnits,
+                payment_source = new
+                {
+                    paypal = new
+                    {
+                        experience_context = new
+                        {
+                            payment_method_preference = "IMMEDIATE_PAYMENT_REQUIRED",
+                            landing_page = "LOGIN",
+                            user_action = "PAY_NOW",
+                            return_url = returnUrl,
+                            cancel_url = cancelUrl
+                        }
+                    }
+                }
+            };
+        }
 
         using var request = await AuthorizedRequestAsync(HttpMethod.Post, "/v2/checkout/orders", cancellationToken);
         request.Headers.Add("PayPal-Request-Id", idempotencyKey);
@@ -110,16 +136,24 @@ public class PayPalGateway(
 
     private async Task<string> AccessTokenAsync(CancellationToken cancellationToken)
     {
+        return await OAuthTokenAsync(
+            new Dictionary<string, string> { ["grant_type"] = "client_credentials" },
+            "PayPal no devolvió un token de acceso válido.",
+            cancellationToken);
+    }
+
+    private async Task<string> OAuthTokenAsync(
+        IReadOnlyDictionary<string, string> form,
+        string invalidTokenMessage,
+        CancellationToken cancellationToken)
+    {
         using var request = new HttpRequestMessage(
             HttpMethod.Post,
             settings.BaseUrl.TrimEnd('/') + "/v1/oauth2/token");
         var credentials = Convert.ToBase64String(
             Encoding.UTF8.GetBytes($"{settings.ClientId}:{settings.ClientSecret}"));
         request.Headers.Authorization = new AuthenticationHeaderValue("Basic", credentials);
-        request.Content = new FormUrlEncodedContent(new Dictionary<string, string>
-        {
-            ["grant_type"] = "client_credentials"
-        });
+        request.Content = new FormUrlEncodedContent(form);
 
         using var response = await http.SendAsync(request, cancellationToken);
         var json = await response.Content.ReadAsStringAsync(cancellationToken);
@@ -128,7 +162,7 @@ public class PayPalGateway(
 
         var token = JsonSerializer.Deserialize<AccessTokenResponse>(json, JsonOptions)?.AccessToken;
         if (string.IsNullOrWhiteSpace(token))
-            throw new PayPalGatewayException("PayPal no devolvió un token de acceso válido.");
+            throw new PayPalGatewayException(invalidTokenMessage);
 
         return token;
     }

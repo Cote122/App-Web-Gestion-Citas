@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { AbsenceType, AdminProfessional, AdminSpecialty, AdminUser, AffectedAppointment, Appointment, AvailabilitySlot, CashierPayment, CreateAbsenceResponse, MedicalRecord, PayPalLink, PaymentSummary, Professional, ProfessionalAbsence, ProfessionalAgendaItem, ProfessionalAppointmentDetail, ProfessionalSchedule, RoleDefinition, Specialty, UserRole, WaitlistItem, WaitlistResponse, WeeklyScheduleEntry } from '../models/models';
+import { AbsenceType, AdminProfessional, AdminSpecialty, AdminUser, AffectedAppointment, Appointment, AvailabilitySlot, CashierPayment, CreateAbsenceResponse, MedicalRecord, PayPalCheckoutConfiguration, PayPalLink, PayPalOrder, PaymentSummary, Professional, ProfessionalAbsence, ProfessionalAgendaItem, ProfessionalAppointmentDetail, ProfessionalSchedule, RoleDefinition, Specialty, UserRole, WaitlistItem, WaitlistResponse, WeeklyScheduleEntry } from '../models/models';
 import { Observable } from 'rxjs';
 import { MedicalDocument, MedicalDocumentLimits } from '../models/models';
 import { ClinicalResult, ClinicalResultFile, SaveClinicalResult } from '../models/models';
@@ -106,6 +106,14 @@ export class ApiService {
 
   createPatientPayPalLink(appointmentId: string) {
     return this.http.post<PayPalLink>(`/api/payments/appointments/${appointmentId}/paypal-link`, {});
+  }
+
+  paypalCheckoutConfiguration() {
+    return this.http.get<PayPalCheckoutConfiguration>('/api/payments/paypal-checkout-configuration');
+  }
+
+  createPatientPayPalOrder(appointmentId: string) {
+    return this.http.post<PayPalOrder>(`/api/payments/appointments/${appointmentId}/paypal-order`, {});
   }
 
   capturePayPal(orderId: string) {

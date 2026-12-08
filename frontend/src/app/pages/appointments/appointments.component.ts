@@ -1,7 +1,8 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, NgZone, OnInit } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { finalize, forkJoin } from 'rxjs';
+import { finalize, firstValueFrom, forkJoin } from 'rxjs';
 import { ApiService } from '../../core/api.service';
 import { Appointment, WaitlistItem } from '../../models/models';
 import { AlertModalComponent } from '../../shared/alert-modal/alert-modal.component';
@@ -11,7 +12,7 @@ import { MedicalDocumentsComponent } from '../../shared/medical-documents/medica
 @Component({
   selector: 'app-appointments',
   standalone: true,
-  imports: [CommonModule, DatePipe, AlertModalComponent, ConfirmModalComponent, MedicalDocumentsComponent],
+  imports: [CommonModule, DatePipe, FormsModule, AlertModalComponent, ConfirmModalComponent, MedicalDocumentsComponent],
   templateUrl: './appointments.component.html',
   styleUrl: './appointments.component.css'
 })
@@ -44,10 +45,24 @@ export class AppointmentsComponent implements OnInit {
   attendanceResponse?: 'Confirmada' | 'NoAsistira';
   paymentAppointment?: Appointment;
   processingPaymentId = '';
+  paymentMode: 'options' | 'card' = 'options';
+  paypalLoading = false;
+  paypalError = '';
+  paypalEligible = false;
+  cardEligible = false;
+  cardFieldsReady = false;
+  cardPostalCode = '';
+
+  private paypalSdk: any;
+  private paypalCheckoutSession: any;
+  private paypalCardSession: any;
+  private activeCardOrderId = '';
+  private checkoutVersion = 0;
 
   constructor(
     private readonly api: ApiService,
-    private readonly router: Router
+    private readonly router: Router,
+    private readonly zone: NgZone
   ) {}
 
   ngOnInit(): void {
@@ -272,7 +287,7 @@ export class AppointmentsComponent implements OnInit {
       next: appointment => {
         if (response === 'Confirmada') {
           // El pago se ofrece en un modal apenas el paciente confirma su asistencia.
-          this.paymentAppointment = appointment;
+          this.openPayment(appointment);
         } else {
           this.showAlert(
             'Confirmación registrada',
@@ -336,32 +351,248 @@ export class AppointmentsComponent implements OnInit {
     }
   }
 
-  payWithPayPal(item: Appointment): void {
-    if (!item.payment || item.payment.status === 'Pagado') return;
-    if (item.payment.approvalUrl) {
-      window.location.assign(item.payment.approvalUrl);
-      return;
-    }
-
-    this.processingPaymentId = item.id;
-    this.api.createPatientPayPalLink(item.id)
-      .pipe(finalize(() => this.processingPaymentId = ''))
-      .subscribe({
-        next: link => window.location.assign(link.approvalUrl),
-        error: error => this.showAlert(
-          'No se pudo iniciar el pago',
-          error?.error?.message ?? 'PayPal no pudo generar el enlace de pago.'
-        )
-      });
-  }
-
   openPayment(item: Appointment): void {
     this.paymentAppointment = item;
+    this.paymentMode = 'options';
+    this.paypalError = '';
+    this.paypalEligible = false;
+    this.cardEligible = false;
+    this.cardFieldsReady = false;
+    this.cardPostalCode = '';
+    this.paypalSdk = undefined;
+    this.paypalCheckoutSession = undefined;
+    this.paypalCardSession = undefined;
+    this.activeCardOrderId = '';
+    const version = ++this.checkoutVersion;
+    if (item.payment?.canPay) {
+      setTimeout(() => this.initializePayPalCheckout(item, version));
+    }
   }
 
   closePayment(): void {
     if (this.processingPaymentId) return;
+    this.checkoutVersion++;
     this.paymentAppointment = undefined;
+    this.paypalSdk = undefined;
+    this.paypalCheckoutSession = undefined;
+    this.paypalCardSession = undefined;
+    this.activeCardOrderId = '';
+  }
+
+  showCardPayment(): void {
+    if (!this.cardEligible) {
+      this.paypalError = 'El pago directo con tarjeta no está habilitado para esta cuenta Sandbox de PayPal.';
+      return;
+    }
+
+    this.paymentMode = 'card';
+    this.paypalError = '';
+    this.cardFieldsReady = false;
+    this.paypalCardSession = undefined;
+    setTimeout(() => this.renderCardFields());
+  }
+
+  showPaymentOptions(): void {
+    this.paymentMode = 'options';
+    this.paypalError = '';
+    this.cardFieldsReady = false;
+    this.paypalCardSession = undefined;
+    this.activeCardOrderId = '';
+    setTimeout(() => this.renderPayPalButton());
+  }
+
+  async submitCardPayment(): Promise<void> {
+    const appointment = this.paymentAppointment;
+    if (!appointment || !this.paypalCardSession || this.processingPaymentId) return;
+
+    this.processingPaymentId = appointment.id;
+    this.paypalError = '';
+    try {
+      if (!this.activeCardOrderId) {
+        this.activeCardOrderId = await this.createSdkOrder(appointment.id);
+      }
+
+      const options = this.cardPostalCode.trim()
+        ? { billingAddress: { postalCode: this.cardPostalCode.trim() } }
+        : undefined;
+      const result = await this.paypalCardSession.submit(this.activeCardOrderId, options);
+
+      if (result?.state === 'succeeded' && result?.data?.orderId) {
+        await this.captureSdkOrder(result.data.orderId);
+        this.activeCardOrderId = '';
+      } else if (result?.state === 'canceled') {
+        this.paypalError = 'La validación de la tarjeta fue cancelada. Puedes intentarlo nuevamente.';
+      } else {
+        this.paypalError = 'PayPal no pudo validar la tarjeta. Revisa los datos e intenta nuevamente.';
+      }
+    } catch (error: any) {
+      this.paypalError = error?.error?.message
+        ?? 'No se pudo procesar la tarjeta. Revisa los datos e intenta nuevamente.';
+    } finally {
+      this.processingPaymentId = '';
+    }
+  }
+
+  private async initializePayPalCheckout(appointment: Appointment, version: number): Promise<void> {
+    this.paypalLoading = true;
+    try {
+      const configuration = await firstValueFrom(this.api.paypalCheckoutConfiguration());
+      await this.loadPayPalSdk(configuration.isSandbox);
+      if (version !== this.checkoutVersion || this.paymentAppointment?.id !== appointment.id) return;
+
+      const paypal = (window as any).paypal;
+      this.paypalSdk = await paypal.createInstance({
+        clientToken: configuration.clientToken,
+        components: ['paypal-payments', 'card-fields'],
+        pageType: 'checkout'
+      });
+      const eligibility = await this.paypalSdk.findEligibleMethods({
+        currencyCode: configuration.currency,
+        amount: appointment.payment?.amount?.toFixed(2)
+      });
+      if (version !== this.checkoutVersion) return;
+
+      this.paypalEligible = eligibility.isEligible('paypal');
+      this.cardEligible = eligibility.isEligible('advanced_cards') || eligibility.isEligible('card');
+      if (this.paypalEligible) {
+        await this.configurePayPalSession();
+        setTimeout(() => this.renderPayPalButton());
+      }
+      if (!this.paypalEligible && !this.cardEligible) {
+        this.paypalError = 'Esta cuenta Sandbox todavía no tiene métodos de pago elegibles.';
+      }
+    } catch (error: any) {
+      this.paypalError = error?.error?.message
+        ?? 'No se pudo cargar PayPal Sandbox. Verifica las credenciales e intenta nuevamente.';
+    } finally {
+      if (version === this.checkoutVersion) this.paypalLoading = false;
+    }
+  }
+
+  private async configurePayPalSession(): Promise<void> {
+    this.paypalCheckoutSession = await this.paypalSdk.createPayPalOneTimePaymentSession({
+      onApprove: (data: any) => this.zone.run(() => this.captureSdkOrder(data.orderId)),
+      onCancel: (data: any) => this.zone.run(() => this.cancelSdkOrder(data?.orderId)),
+      onError: () => this.zone.run(() => {
+        this.paypalError = 'PayPal no pudo completar la operación. Puedes intentarlo nuevamente.';
+      })
+    });
+  }
+
+  private renderPayPalButton(): void {
+    if (!this.paypalCheckoutSession || this.paymentMode !== 'options') return;
+    const container = document.getElementById('patient-paypal-button-container');
+    if (!container) return;
+
+    container.replaceChildren();
+    const button = document.createElement('paypal-button');
+    container.appendChild(button);
+    button.addEventListener('click', async () => {
+      const appointment = this.paymentAppointment;
+      if (!appointment || this.processingPaymentId) return;
+
+      this.zone.run(() => {
+        this.processingPaymentId = appointment.id;
+        this.paypalError = '';
+      });
+      try {
+        const orderPromise = this.createSdkOrder(appointment.id)
+          .then(orderId => ({ orderId }));
+        await this.paypalCheckoutSession.start(
+          { presentationMode: 'auto' },
+          orderPromise
+        );
+      } catch (error: any) {
+        this.zone.run(() => {
+          this.paypalError = error?.error?.message
+            ?? 'No se pudo abrir PayPal. Revisa si el navegador bloqueó la ventana emergente.';
+        });
+      } finally {
+        this.zone.run(() => this.processingPaymentId = '');
+      }
+    });
+  }
+
+  private renderCardFields(): void {
+    if (!this.paypalSdk || this.paymentMode !== 'card') return;
+    try {
+      const numberContainer = document.getElementById('paypal-card-fields-number');
+      const expiryContainer = document.getElementById('paypal-card-fields-expiry');
+      const cvvContainer = document.getElementById('paypal-card-fields-cvv');
+      if (!numberContainer || !expiryContainer || !cvvContainer) return;
+
+      this.paypalCardSession = this.paypalSdk.createCardFieldsOneTimePaymentSession();
+      numberContainer.replaceChildren(this.paypalCardSession.createCardFieldsComponent({
+        type: 'number', placeholder: 'Número de tarjeta'
+      }));
+      expiryContainer.replaceChildren(this.paypalCardSession.createCardFieldsComponent({
+        type: 'expiry', placeholder: 'MM/AA'
+      }));
+      cvvContainer.replaceChildren(this.paypalCardSession.createCardFieldsComponent({
+        type: 'cvv', placeholder: 'CVV'
+      }));
+      this.cardFieldsReady = true;
+    } catch {
+      this.cardFieldsReady = false;
+      this.paypalError = 'No se pudieron mostrar los campos seguros de tarjeta.';
+    }
+  }
+
+  private async createSdkOrder(appointmentId: string): Promise<string> {
+    const order = await firstValueFrom(this.api.createPatientPayPalOrder(appointmentId));
+    return order.orderId;
+  }
+
+  private async captureSdkOrder(orderId: string): Promise<void> {
+    const appointment = this.paymentAppointment;
+    if (!appointment) return;
+
+    const payment = await firstValueFrom(this.api.capturePayPal(orderId));
+    const updated = { ...appointment, payment };
+    this.paymentAppointment = updated;
+    this.items = this.items.map(item => item.id === appointment.id ? updated : item);
+    this.paypalError = '';
+  }
+
+  private async cancelSdkOrder(orderId?: string): Promise<void> {
+    if (!orderId || !this.paymentAppointment) {
+      this.paypalError = 'Cancelaste el proceso de pago. Puedes intentarlo nuevamente.';
+      return;
+    }
+
+    try {
+      const payment = await firstValueFrom(this.api.cancelPayPal(orderId));
+      const appointment = this.paymentAppointment;
+      const updated = { ...appointment, payment };
+      this.paymentAppointment = updated;
+      this.items = this.items.map(item => item.id === appointment.id ? updated : item);
+    } finally {
+      this.paypalError = 'Cancelaste el proceso de pago. Puedes intentarlo nuevamente.';
+    }
+  }
+
+  private loadPayPalSdk(isSandbox: boolean): Promise<void> {
+    if ((window as any).paypal?.createInstance) return Promise.resolve();
+
+    const existing = document.querySelector<HTMLScriptElement>('script[data-paypal-sdk-v6]');
+    if (existing) {
+      return new Promise((resolve, reject) => {
+        existing.addEventListener('load', () => resolve(), { once: true });
+        existing.addEventListener('error', () => reject(new Error('PayPal SDK')), { once: true });
+      });
+    }
+
+    return new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.dataset['paypalSdkV6'] = 'true';
+      script.src = isSandbox
+        ? 'https://www.sandbox.paypal.com/web-sdk/v6/core'
+        : 'https://www.paypal.com/web-sdk/v6/core';
+      script.async = true;
+      script.onload = () => resolve();
+      script.onerror = () => reject(new Error('PayPal SDK'));
+      document.head.appendChild(script);
+    });
   }
 
   paymentLabel(item: Appointment): string {

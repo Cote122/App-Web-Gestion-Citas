@@ -16,6 +16,23 @@ public class PaymentService(
 {
     private readonly PayPalOptions settings = options.Value;
 
+    public async Task<(PayPalCheckoutConfigurationDto? Configuration, string? Error)>
+        GetPayPalCheckoutConfigurationAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var clientToken = await payPal.CreateBrowserSafeClientTokenAsync(cancellationToken);
+            return (new PayPalCheckoutConfigurationDto(
+                clientToken,
+                settings.Currency.ToUpperInvariant(),
+                settings.BaseUrl.Contains("sandbox", StringComparison.OrdinalIgnoreCase)), null);
+        }
+        catch (PayPalGatewayException exception)
+        {
+            return (null, GatewayMessage(exception));
+        }
+    }
+
     public async Task<(PaymentSummaryDto? Payment, string? Error)> GetPatientPaymentAsync(
         Guid patientId,
         Guid appointmentId,
@@ -44,6 +61,29 @@ public class PaymentService(
 
         var payment = await EnsurePaymentAsync(appointment, cancellationToken);
         return await CreatePayPalLinkAsync(payment, cancellationToken);
+    }
+
+    public async Task<(PayPalOrderDto? Order, string? Error)> CreatePatientPayPalOrderAsync(
+        Guid patientId,
+        Guid appointmentId,
+        CancellationToken cancellationToken = default)
+    {
+        var appointment = await PatientAppointmentQuery(patientId, appointmentId)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (appointment is null) return (null, "Cita no encontrada.");
+        if (appointment.AttendanceStatus != AttendanceConfirmationStatus.Confirmada)
+            return (null, "Primero debes confirmar que asistirás a la cita.");
+
+        var payment = await EnsurePaymentAsync(appointment, cancellationToken);
+        var (attempt, error) = await CreatePayPalOrderAsync(payment, false, cancellationToken);
+        return attempt is null
+            ? (null, error)
+            : (new PayPalOrderDto(
+                payment.Id,
+                attempt.ProviderOrderId,
+                payment.Status.ToString(),
+                payment.Amount,
+                payment.Currency), null);
     }
 
     public async Task<(PayPalLinkDto? Link, string? Error)> CreateCashierPayPalLinkAsync(
@@ -257,6 +297,23 @@ public class PaymentService(
         Payment payment,
         CancellationToken cancellationToken)
     {
+        var (attempt, error) = await CreatePayPalOrderAsync(payment, true, cancellationToken);
+        return attempt is null
+            ? (null, error)
+            : (new PayPalLinkDto(
+                payment.Id,
+                attempt.ProviderOrderId,
+                attempt.ApprovalUrl,
+                payment.Status.ToString(),
+                payment.Amount,
+                payment.Currency), null);
+    }
+
+    private async Task<(PaymentAttempt? Attempt, string? Error)> CreatePayPalOrderAsync(
+        Payment payment,
+        bool redirectFlow,
+        CancellationToken cancellationToken)
+    {
         if (!CanPay(payment)) return (null, "Esta cita no admite un pago en este momento.");
         if (payment.Status == PaymentStatus.Pagado) return (null, "La cita ya está pagada.");
 
@@ -265,6 +322,8 @@ public class PaymentService(
             : payment.Attempts.Max(x => x.AttemptNumber) + 1;
         var attemptId = Guid.NewGuid();
         var frontendUrl = (configuration["App:FrontendUrl"] ?? "http://localhost:4200").TrimEnd('/');
+        var returnUrl = redirectFlow ? $"{frontendUrl}/app/payments/paypal-return" : null;
+        var cancelUrl = redirectFlow ? $"{frontendUrl}/app/payments/paypal-return?cancelled=true" : null;
         PayPalOrderResult order;
         try
         {
@@ -273,8 +332,8 @@ public class PaymentService(
                 payment.Currency,
                 payment.Id.ToString("N"),
                 $"Cita {payment.Appointment.Code} - {payment.Appointment.Slot.Professional.Specialty.Name}",
-                $"{frontendUrl}/app/payments/paypal-return",
-                $"{frontendUrl}/app/payments/paypal-return?cancelled=true",
+                returnUrl,
+                cancelUrl,
                 $"payment-{attemptId:N}",
                 cancellationToken);
         }
@@ -287,10 +346,13 @@ public class PaymentService(
             return (null, payment.FailureReason);
         }
 
-        if (string.IsNullOrWhiteSpace(order.OrderId) || string.IsNullOrWhiteSpace(order.ApprovalUrl))
+        if (string.IsNullOrWhiteSpace(order.OrderId) ||
+            (redirectFlow && string.IsNullOrWhiteSpace(order.ApprovalUrl)))
         {
             payment.Status = PaymentStatus.Fallido;
-            payment.FailureReason = "PayPal no devolvió un enlace de aprobación válido.";
+            payment.FailureReason = redirectFlow
+                ? "PayPal no devolvió un enlace de aprobación válido."
+                : "PayPal no devolvió un identificador de orden válido.";
             payment.UpdatedAt = PeruClock.Now;
             await db.SaveChangesAsync(cancellationToken);
             return (null, payment.FailureReason);
@@ -301,7 +363,7 @@ public class PaymentService(
         {
             current.Status = PaymentAttemptStatus.Reemplazado;
             current.CompletedAt = now;
-            current.FailureReason = "Se generó un nuevo enlace de PayPal.";
+            current.FailureReason = "Se generó una nueva orden de PayPal.";
         }
 
         var attempt = new PaymentAttempt
@@ -310,7 +372,7 @@ public class PaymentService(
             Payment = payment,
             AttemptNumber = attemptNumber,
             ProviderOrderId = order.OrderId,
-            ApprovalUrl = order.ApprovalUrl,
+            ApprovalUrl = order.ApprovalUrl ?? string.Empty,
             Status = PaymentAttemptStatus.Creado,
             CreatedAt = now
         };
@@ -321,13 +383,7 @@ public class PaymentService(
         payment.UpdatedAt = now;
         await db.SaveChangesAsync(cancellationToken);
 
-        return (new PayPalLinkDto(
-            payment.Id,
-            attempt.ProviderOrderId,
-            attempt.ApprovalUrl,
-            payment.Status.ToString(),
-            payment.Amount,
-            payment.Currency), null);
+        return (attempt, null);
     }
 
     private async Task<Payment> EnsurePaymentAsync(Appointment appointment, CancellationToken cancellationToken)
@@ -455,7 +511,9 @@ public class PaymentService(
             payment.Method.ToString(),
             payment.Amount,
             payment.Currency,
-            latest?.Status == PaymentAttemptStatus.Creado ? latest.ApprovalUrl : null,
+            latest?.Status == PaymentAttemptStatus.Creado && !string.IsNullOrWhiteSpace(latest.ApprovalUrl)
+                ? latest.ApprovalUrl
+                : null,
             payment.ReceiptNumber,
             payment.FailureReason,
             payment.PaidAt,
@@ -481,7 +539,9 @@ public class PaymentService(
             payment.Status.ToString(),
             payment.Method.ToString(),
             latest?.ProviderOrderId,
-            latest?.Status == PaymentAttemptStatus.Creado ? latest.ApprovalUrl : null,
+            latest?.Status == PaymentAttemptStatus.Creado && !string.IsNullOrWhiteSpace(latest.ApprovalUrl)
+                ? latest.ApprovalUrl
+                : null,
             payment.ReceiptNumber,
             payment.FailureReason,
             payment.PaidAt);

@@ -1,16 +1,25 @@
 # Pagos con PayPal Sandbox y Caja
 
-El pago se habilita únicamente cuando el paciente responde **Sí, asistiré** a la solicitud de confirmación. La API crea el registro pendiente con el precio de la especialidad y el paciente puede solicitar un enlace de PayPal. Las credenciales y las llamadas de Orders v2 permanecen en el backend.
+El pago se habilita únicamente cuando el paciente responde **Sí, asistiré** a la solicitud de confirmación. La API crea el registro pendiente con el precio de la especialidad y abre un popup con PayPal Expanded Checkout. Las credenciales, la creación de órdenes y la captura permanecen en el backend.
 
 ## Flujo
 
 1. El paciente confirma su asistencia.
-2. En **Mis citas** aparece el bloque de pago.
-3. La API crea una orden PayPal con intención `CAPTURE` y redirige al enlace de aprobación.
-4. PayPal devuelve al paciente a `/app/payments/paypal-return`; el backend captura y valida monto, moneda e identificador de captura.
-5. Caja ve el estado, puede validarlo nuevamente en PayPal, generar otro enlace o registrar efectivo.
+2. La aplicación abre el popup de pago dentro de **Mis citas**.
+3. El paciente elige **Pagar con PayPal**, **Pagar con tarjeta** o **Cancelar**.
+4. Para tarjeta, los campos de número, vencimiento y CVV son componentes alojados por PayPal; la aplicación no recibe ni almacena esos datos.
+5. La API crea una orden con intención `CAPTURE`; después de la aprobación, el backend captura y valida monto, moneda e identificador de captura.
+6. Caja ve el estado, puede validarlo nuevamente en PayPal, generar otro enlace o registrar efectivo.
 
-Cada enlace se guarda como un intento independiente. Al regenerarlo, el intento anterior queda como `Reemplazado`. Un pago confirmado genera un número de comprobante interno y no puede registrarse por segunda vez.
+Cada orden se guarda como un intento independiente. Al generar otra orden o enlace, el intento anterior queda como `Reemplazado`. Un pago confirmado genera un número de comprobante interno y no puede registrarse por segunda vez.
+
+La interfaz usa **PayPal JavaScript SDK v6**. El backend genera un token de cliente efímero y seguro para el navegador; nunca expone `ClientSecret`. El flujo por enlace y la pantalla `/app/payments/paypal-return` se mantienen para los enlaces que Caja envíe manualmente.
+
+## Habilitar pagos directos con tarjeta
+
+En el PayPal Developer Dashboard, abrir la aplicación REST Sandbox usada por el proyecto y habilitar **Expanded Credit and Debit Card Payments**. La disponibilidad final depende de la elegibilidad que PayPal devuelve para la cuenta, país y moneda.
+
+Si esa capacidad todavía no está activa, el popup seguirá mostrando la opción PayPal y deshabilitará únicamente **Pagar con tarjeta**, indicando el motivo. No se deben crear inputs propios para número de tarjeta o CVV.
 
 ## Credenciales locales
 
@@ -54,10 +63,11 @@ Antes de publicar el backend sobre una base existente, ejecutar `database/15_pag
 ## Prueba Sandbox
 
 1. Iniciar sesión como paciente y usar una cita futura con solicitud de confirmación.
-2. Confirmar asistencia y pulsar **Pagar con PayPal**.
-3. Iniciar sesión en PayPal con una cuenta Sandbox de tipo Personal; no usar una cuenta real.
-4. Aprobar el pago y comprobar el mensaje con número de comprobante.
-5. Iniciar sesión como Caja (`70000002`) y abrir **Gestión de pagos**.
-6. Probar **Validar PayPal**, **Nuevo enlace** sobre un pago no completado y **Registrar efectivo** sobre otro pago pendiente.
+2. Confirmar asistencia y comprobar que el popup se abra automáticamente.
+3. Probar **Pagar con PayPal** con una cuenta Sandbox de tipo Personal; no usar una cuenta real.
+4. Repetir con otra cita usando **Pagar con tarjeta** y una tarjeta de prueba de PayPal Sandbox.
+5. Validar errores de campos, cancelación y un pago aprobado con número de comprobante.
+6. Iniciar sesión como Caja (`70000002`) y abrir **Gestión de pagos**.
+7. Probar **Validar PayPal**, **Nuevo enlace** sobre un pago no completado y **Registrar efectivo** sobre otro pago pendiente.
 
 Si PayPal devuelve un error, la interfaz muestra una referencia segura cuando existe; el detalle técnico queda en los logs del backend sin exponer el secreto.

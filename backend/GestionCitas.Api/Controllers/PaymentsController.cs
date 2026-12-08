@@ -10,6 +10,13 @@ namespace GestionCitas.Api.Controllers;
 [Authorize(Roles = "Paciente")]
 public class PaymentsController(PaymentService payments) : ControllerBase
 {
+    [HttpGet("paypal-checkout-configuration")]
+    public async Task<IActionResult> PayPalCheckoutConfiguration(CancellationToken cancellationToken)
+    {
+        var (configuration, error) = await payments.GetPayPalCheckoutConfigurationAsync(cancellationToken);
+        return configuration is null ? BadRequest(new { message = error }) : Ok(configuration);
+    }
+
     [HttpGet("appointments/{appointmentId:guid}")]
     public async Task<IActionResult> AppointmentPayment(
         Guid appointmentId,
@@ -28,6 +35,16 @@ public class PaymentsController(PaymentService payments) : ControllerBase
         var (link, error) = await payments.CreatePatientPayPalLinkAsync(
             CurrentUserId(), appointmentId, cancellationToken);
         return link is null ? BadRequest(new { message = error }) : Ok(link);
+    }
+
+    [HttpPost("appointments/{appointmentId:guid}/paypal-order")]
+    public async Task<IActionResult> CreatePayPalOrder(
+        Guid appointmentId,
+        CancellationToken cancellationToken)
+    {
+        var (order, error) = await payments.CreatePatientPayPalOrderAsync(
+            CurrentUserId(), appointmentId, cancellationToken);
+        return order is null ? BadRequest(new { message = error }) : Ok(order);
     }
 
     [HttpPost("paypal/{orderId}/capture")]

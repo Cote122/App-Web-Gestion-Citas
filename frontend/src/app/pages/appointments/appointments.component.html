@@ -288,15 +288,56 @@
       <span>{{ appointment.payment?.failureReason }}</span>
     </div>
 
-    <p class="payment-help" *ngIf="appointment.payment?.canPay">
-      Serás enviado a PayPal Sandbox para aprobar el pago y luego regresarás automáticamente a esta aplicación.
-    </p>
+    <section class="expanded-checkout" *ngIf="appointment.payment?.canPay">
+      <p class="payment-help">
+        Elige cómo deseas pagar. Los datos de tarjeta se ingresan en campos seguros alojados por PayPal y no se guardan en esta aplicación.
+      </p>
+
+      <div class="paypal-loading" *ngIf="paypalLoading">Cargando PayPal Sandbox...</div>
+      <div class="checkout-error" role="alert" *ngIf="paypalError">{{ paypalError }}</div>
+
+      <div class="payment-options" *ngIf="paymentMode === 'options' && !paypalLoading">
+        <article class="payment-option">
+          <div class="payment-option-title"><span>1</span><b>Pagar con PayPal</b></div>
+          <div id="patient-paypal-button-container" class="paypal-button-host" *ngIf="paypalEligible"></div>
+          <small *ngIf="!paypalEligible">PayPal no está disponible para esta sesión Sandbox.</small>
+        </article>
+
+        <article class="payment-option">
+          <div class="payment-option-title"><span>2</span><b>Pagar con tarjeta</b></div>
+          <p>Tarjeta de crédito o débito procesada directamente por PayPal.</p>
+          <button class="btn btn-card" type="button" [disabled]="!cardEligible || !!processingPaymentId"
+                  (click)="showCardPayment()">
+            Ingresar tarjeta
+          </button>
+          <small *ngIf="!cardEligible">Requiere activar Expanded Credit and Debit Card Payments en la app Sandbox.</small>
+        </article>
+      </div>
+
+      <div class="card-checkout" *ngIf="paymentMode === 'card'">
+        <div class="card-checkout-head">
+          <div><small>OPCIÓN 2</small><b>Pagar con tarjeta</b></div>
+          <button class="btn btn-secondary" type="button" [disabled]="!!processingPaymentId" (click)="showPaymentOptions()">Volver</button>
+        </div>
+        <label>Número de tarjeta<div id="paypal-card-fields-number" class="paypal-card-field"></div></label>
+        <div class="card-field-row">
+          <label>Vencimiento<div id="paypal-card-fields-expiry" class="paypal-card-field"></div></label>
+          <label>CVV<div id="paypal-card-fields-cvv" class="paypal-card-field"></div></label>
+        </div>
+        <label>Código postal (opcional)
+          <input class="card-postal-code" type="text" maxlength="12" autocomplete="postal-code"
+                 [(ngModel)]="cardPostalCode" placeholder="Ej. 15074">
+        </label>
+        <button class="btn btn-card card-submit" type="button"
+                [disabled]="!cardFieldsReady || !!processingPaymentId" (click)="submitCardPayment()">
+          {{ processingPaymentId === appointment.id ? 'Procesando...' : 'Confirmar pago con tarjeta' }}
+        </button>
+      </div>
+    </section>
 
     <div class="payment-modal-actions">
-      <button class="btn btn-secondary" type="button" [disabled]="!!processingPaymentId" (click)="closePayment()">Cerrar</button>
-      <button *ngIf="appointment.payment?.canPay" class="btn btn-paypal" type="button"
-              [disabled]="processingPaymentId === appointment.id" (click)="payWithPayPal(appointment)">
-        {{ processingPaymentId === appointment.id ? 'Generando enlace...' : (appointment.payment?.approvalUrl ? 'Continuar en PayPal' : 'Pagar con PayPal') }}
+      <button class="btn btn-secondary" type="button" [disabled]="!!processingPaymentId" (click)="closePayment()">
+        {{ appointment.payment?.status === 'Pagado' ? 'Cerrar' : '3. Cancelar' }}
       </button>
     </div>
   </section>

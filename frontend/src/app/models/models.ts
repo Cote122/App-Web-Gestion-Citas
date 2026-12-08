@@ -196,6 +196,20 @@ export interface PayPalLink {
   currency: string;
 }
 
+export interface PayPalOrder {
+  paymentId: string;
+  orderId: string;
+  status: PaymentStatus;
+  amount: number;
+  currency: string;
+}
+
+export interface PayPalCheckoutConfiguration {
+  clientToken: string;
+  currency: string;
+  isSandbox: boolean;
+}
+
 export interface CashierPayment {
   id: string;
   appointmentId: string;

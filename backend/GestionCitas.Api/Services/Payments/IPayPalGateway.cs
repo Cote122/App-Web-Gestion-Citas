@@ -2,13 +2,16 @@ namespace GestionCitas.Api.Services.Payments;
 
 public interface IPayPalGateway
 {
+    Task<string> CreateBrowserSafeClientTokenAsync(
+        CancellationToken cancellationToken = default);
+
     Task<PayPalOrderResult> CreateOrderAsync(
         decimal amount,
         string currency,
         string referenceId,
         string description,
-        string returnUrl,
-        string cancelUrl,
+        string? returnUrl,
+        string? cancelUrl,
         string idempotencyKey,
         CancellationToken cancellationToken = default);
 

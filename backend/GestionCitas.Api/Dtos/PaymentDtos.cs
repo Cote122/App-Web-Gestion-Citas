@@ -40,4 +40,16 @@ public record PayPalLinkDto(
     decimal Amount,
     string Currency);
 
+public record PayPalOrderDto(
+    Guid PaymentId,
+    string OrderId,
+    string Status,
+    decimal Amount,
+    string Currency);
+
+public record PayPalCheckoutConfigurationDto(
+    string ClientToken,
+    string Currency,
+    bool IsSandbox);
+
 public record RegisterCashPaymentRequest(string? Notes);

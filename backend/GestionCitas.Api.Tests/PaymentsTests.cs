@@ -72,6 +72,40 @@ public class PaymentsTests
     }
 
     [Fact]
+    public async Task ExpandedCheckout_CreatesSdkOrderWithoutRedirectUrl()
+    {
+        await using var db = Memory(Guid.NewGuid().ToString());
+        var data = TestAppointments.Seed(db);
+        var appointment = await db.Appointments
+            .Include(x => x.Slot).ThenInclude(x => x.Professional).ThenInclude(x => x.Specialty)
+            .SingleAsync(x => x.Id == data.AppointmentId);
+        appointment.AttendanceStatus = AttendanceConfirmationStatus.Confirmada;
+        appointment.Payment = new Payment { Amount = 25m, Currency = "USD" };
+        await db.SaveChangesAsync();
+
+        var service = Service(db, new FakePayPalGateway(25m, "USD"));
+        var order = await service.CreatePatientPayPalOrderAsync(data.PatientId, data.AppointmentId);
+
+        Assert.Null(order.Error);
+        Assert.Equal("ORDER-TEST", order.Order?.OrderId);
+        Assert.Equal(string.Empty, (await db.PaymentAttempts.SingleAsync()).ApprovalUrl);
+    }
+
+    [Fact]
+    public async Task ExpandedCheckout_ReturnsBrowserSafeConfiguration()
+    {
+        await using var db = Memory(Guid.NewGuid().ToString());
+        var service = Service(db, new FakePayPalGateway(25m, "USD"));
+
+        var configuration = await service.GetPayPalCheckoutConfigurationAsync();
+
+        Assert.Null(configuration.Error);
+        Assert.Equal("CLIENT-TOKEN-TEST", configuration.Configuration?.ClientToken);
+        Assert.Equal("USD", configuration.Configuration?.Currency);
+        Assert.True(configuration.Configuration!.IsSandbox);
+    }
+
+    [Fact]
     public async Task CashierCanRegisterCash_AndPayPalCannotOverwritePaidPayment()
     {
         await using var db = Memory(Guid.NewGuid().ToString());
@@ -122,17 +156,26 @@ public class PaymentsTests
 
     private sealed class FakePayPalGateway(decimal amount, string currency) : IPayPalGateway
     {
+        public Task<string> CreateBrowserSafeClientTokenAsync(
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult("CLIENT-TOKEN-TEST");
+
         public Task<PayPalOrderResult> CreateOrderAsync(
             decimal requestedAmount,
             string requestedCurrency,
             string referenceId,
             string description,
-            string returnUrl,
-            string cancelUrl,
+            string? returnUrl,
+            string? cancelUrl,
             string idempotencyKey,
             CancellationToken cancellationToken = default) =>
             Task.FromResult(new PayPalOrderResult(
-                "ORDER-TEST", "CREATED", "https://www.sandbox.paypal.com/checkoutnow?token=ORDER-TEST", null, null, null));
+                "ORDER-TEST",
+                "CREATED",
+                returnUrl is null ? null : "https://www.sandbox.paypal.com/checkoutnow?token=ORDER-TEST",
+                null,
+                null,
+                null));
 
         public Task<PayPalOrderResult> CaptureOrderAsync(
             string orderId,

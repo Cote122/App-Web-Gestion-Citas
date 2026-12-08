@@ -137,6 +137,28 @@ h3 { margin: 0; color: var(--primary-dark); }
 .payment-result.failed { background: #fff0f0; color: #b42318; }
 .payment-help { color: var(--muted); line-height: 1.5; background: #f7fbff; border: 1px solid #c8d7e6; border-radius: 10px; padding: 12px; }
 .payment-modal-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 18px; }
+.expanded-checkout { display: grid; gap: 12px; }
+.paypal-loading { padding: 18px; text-align: center; color: var(--muted); border: 1px dashed var(--line); border-radius: 10px; }
+.checkout-error { padding: 11px 12px; color: #b42318; background: #fff0f0; border: 1px solid #f3b6b6; border-radius: 10px; }
+.payment-options { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.payment-option { min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: #fbfcfd; }
+.payment-option-title { display: flex; align-items: center; gap: 9px; margin-bottom: 12px; color: var(--primary-dark); }
+.payment-option-title span { width: 27px; height: 27px; display: grid; place-items: center; border-radius: 50%; background: var(--primary); color: white; font-weight: 900; }
+.payment-option p { min-height: 42px; margin: 0 0 12px; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.payment-option small { display: block; margin-top: 8px; color: var(--muted); line-height: 1.35; }
+.paypal-button-host { min-height: 44px; }
+.paypal-button-host paypal-button { width: 100%; }
+.btn-card { width: 100%; background: #1f3c88; color: white; border-color: #1f3c88; }
+.btn-card:hover { background: #172e6b; }
+.card-checkout { display: grid; gap: 12px; padding: 15px; border: 1px solid #b8c8dd; border-radius: 12px; background: #f8fbff; }
+.card-checkout-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.card-checkout-head > div { display: grid; gap: 3px; color: var(--primary-dark); }
+.card-checkout-head small { color: var(--primary); font-weight: 900; letter-spacing: .08em; }
+.card-checkout label { display: grid; gap: 6px; color: var(--primary-dark); font-size: 13px; font-weight: 800; }
+.card-field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.paypal-card-field { width: 100%; height: 48px; overflow: hidden; border: 1px solid #9fb2c8; border-radius: 8px; background: white; }
+.card-postal-code { width: 100%; min-height: 46px; padding: 10px 12px; border: 1px solid #9fb2c8; border-radius: 8px; background: white; color: var(--text); font: inherit; }
+.card-submit { min-height: 46px; margin-top: 3px; }
 .attendance-panel small {
   margin: 0 0 3px;
 }
@@ -234,4 +256,6 @@ h3 { margin: 0; color: var(--primary-dark); }
   .payment-modal { padding: 18px 14px; }
   .payment-modal-actions { flex-direction: column-reverse; }
   .payment-modal-actions .btn { width: 100%; }
+  .payment-options { grid-template-columns: 1fr; }
+  .card-field-row { grid-template-columns: 1fr; }
 }
