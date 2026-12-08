@@ -61,6 +61,23 @@ BEGIN TRY
     IF COL_LENGTH(N'dbo.Payments', N'PaidAt') IS NULL
         ALTER TABLE dbo.Payments ADD PaidAt DATETIMEOFFSET NULL;
 
+    /* Algunas instalaciones anteriores guardaban PatientId directamente en
+       Payments como obligatorio. El modelo actual lo obtiene desde la cita;
+       conservar la columna como opcional evita perder datos históricos y
+       permite que tanto esta carga como EF inserten el esquema vigente. */
+    IF EXISTS
+    (
+        SELECT 1
+        FROM sys.columns c
+        INNER JOIN sys.types t ON t.user_type_id = c.user_type_id
+        WHERE c.object_id = OBJECT_ID(N'dbo.Payments')
+          AND c.name = N'PatientId'
+          AND c.is_nullable = 0
+          AND t.name = N'uniqueidentifier'
+    )
+        EXEC(N'ALTER TABLE dbo.Payments
+               ALTER COLUMN PatientId UNIQUEIDENTIFIER NULL;');
+
     IF NOT EXISTS
     (
         SELECT 1
