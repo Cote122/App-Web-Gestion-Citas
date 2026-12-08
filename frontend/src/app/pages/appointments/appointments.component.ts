@@ -448,7 +448,7 @@ export class AppointmentsComponent implements OnInit {
       });
       const eligibility = await this.paypalSdk.findEligibleMethods({
         currencyCode: configuration.currency,
-        amount: appointment.payment?.amount?.toFixed(2)
+        amount: appointment.payment?.payPalAmount?.toFixed(2)
       });
       if (version !== this.checkoutVersion) return;
 

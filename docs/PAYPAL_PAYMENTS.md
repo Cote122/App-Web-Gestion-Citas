@@ -1,15 +1,16 @@
 # Pagos con PayPal Sandbox y Caja
 
-El pago se habilita únicamente cuando el paciente responde **Sí, asistiré** a la solicitud de confirmación. La API crea el registro pendiente con el precio de la especialidad y abre un popup con PayPal Expanded Checkout. Las credenciales, la creación de órdenes y la captura permanecen en el backend.
+El pago se habilita únicamente cuando el paciente responde **Sí, asistiré** a la solicitud de confirmación. La API crea el registro pendiente con el precio de la especialidad en soles y abre un popup con PayPal Expanded Checkout. PayPal recibe el importe equivalente en dólares. Las credenciales, la conversión, la creación de órdenes y la captura permanecen en el backend.
 
 ## Flujo
 
 1. El paciente confirma su asistencia.
 2. La aplicación abre el popup de pago dentro de **Mis citas**.
 3. El paciente elige **Pagar con PayPal**, **Pagar con tarjeta** o **Cancelar**.
-4. Para tarjeta, los campos de número, vencimiento y CVV son componentes alojados por PayPal; la aplicación no recibe ni almacena esos datos.
-5. La API crea una orden con intención `CAPTURE`; después de la aprobación, el backend captura y valida monto, moneda e identificador de captura.
-6. Caja ve el estado, puede validarlo nuevamente en PayPal, generar otro enlace o registrar efectivo.
+4. El popup muestra el precio en `PEN`, su equivalente en `USD` y el tipo de cambio aplicado.
+5. Para tarjeta, los campos de número, vencimiento y CVV son componentes alojados por PayPal; la aplicación no recibe ni almacena esos datos.
+6. La API crea una orden con intención `CAPTURE`; después de la aprobación, el backend captura y valida el importe convertido, la moneda y el identificador de captura.
+7. Caja ve el precio de la cita en soles y el cargo de PayPal en dólares; además, puede validar, generar otro enlace o registrar efectivo en soles.
 
 Cada orden se guarda como un intento independiente. Al generar otra orden o enlace, el intento anterior queda como `Reemplazado`. Un pago confirmado genera un número de comprobante interno y no puede registrarse por segunda vez.
 
@@ -37,11 +38,15 @@ No colocar el secreto en Angular ni subirlo a Git. La configuración no secreta 
   "BaseUrl": "https://api-m.sandbox.paypal.com",
   "ClientId": "",
   "ClientSecret": "",
-  "Currency": "USD"
+  "Currency": "USD",
+  "LocalCurrency": "PEN",
+  "PenPerUsd": 3.50
 }
 ```
 
-Se utiliza `USD` para que la demostración funcione con cuentas Sandbox estándar. El valor numérico se toma del precio de la especialidad.
+Los precios de las especialidades permanecen en `PEN`. Para PayPal se calcula `precio en soles / PenPerUsd` y se redondea a dos decimales. Por ejemplo, una cita de `PEN 25.00` con un tipo de cambio de `3.50` genera un cargo de `USD 7.14`.
+
+El tipo de cambio es configurable y se fija al momento de crear cada orden. Así, Caja puede comprobar posteriormente exactamente cuánto se envió a PayPal aunque la configuración cambie. Para una presentación conviene revisar el tipo de cambio antes de iniciar las pruebas y mantenerlo estable durante toda la demostración.
 
 ## Configuración del backend publicado
 
@@ -52,6 +57,8 @@ PayPal__ClientId=TU_CLIENT_ID_SANDBOX
 PayPal__ClientSecret=TU_CLIENT_SECRET_SANDBOX
 PayPal__BaseUrl=https://api-m.sandbox.paypal.com
 PayPal__Currency=USD
+PayPal__LocalCurrency=PEN
+PayPal__PenPerUsd=3.50
 ```
 
 Los dos guiones bajos representan los `:` de la configuración de ASP.NET Core. Después, usar **Restart application** para que el backend tome los valores. No incluirlos en el paquete publicado ni en `appsettings.Production.json` del repositorio.

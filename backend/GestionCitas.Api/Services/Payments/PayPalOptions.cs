@@ -12,4 +12,10 @@ public class PayPalOptions
 
     [RegularExpression("^[A-Z]{3}$")]
     public string Currency { get; set; } = "USD";
+
+    [RegularExpression("^[A-Z]{3}$")]
+    public string LocalCurrency { get; set; } = "PEN";
+
+    [Range(typeof(decimal), "0.000001", "1000000")]
+    public decimal PenPerUsd { get; set; } = 3.50m;
 }

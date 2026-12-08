@@ -273,7 +273,7 @@
     <div class="payment-summary">
       <div><small>Profesional</small><b>{{ appointment.professional }}</b></div>
       <div><small>Fecha y hora</small><b>{{ appointment.startAt | date:'dd/MM/yyyy HH:mm':'-0500' }}</b></div>
-      <div><small>Monto</small><b>{{ appointment.payment?.currency }} {{ appointment.payment?.amount | number:'1.2-2' }}</b></div>
+      <div><small>Precio de la cita</small><b>{{ appointment.payment?.currency }} {{ appointment.payment?.amount | number:'1.2-2' }}</b></div>
       <div><small>Estado</small><b [ngClass]="paymentClass(appointment)">{{ paymentLabel(appointment) }}</b></div>
     </div>
 
@@ -292,6 +292,13 @@
       <p class="payment-help">
         Elige cómo deseas pagar. Los datos de tarjeta se ingresan en campos seguros alojados por PayPal y no se guardan en esta aplicación.
       </p>
+
+      <div class="currency-conversion">
+        <div><small>Precio en la web</small><b>{{ appointment.payment?.currency }} {{ appointment.payment?.amount | number:'1.2-2' }}</b></div>
+        <span aria-hidden="true">→</span>
+        <div><small>PayPal cobrará</small><b>{{ appointment.payment?.payPalCurrency }} {{ appointment.payment?.payPalAmount | number:'1.2-2' }}</b></div>
+        <small>Tipo de cambio: 1 USD = S/ {{ appointment.payment?.exchangeRate | number:'1.2-4' }}</small>
+      </div>
 
       <div class="paypal-loading" *ngIf="paypalLoading">Cargando PayPal Sandbox...</div>
       <div class="checkout-error" role="alert" *ngIf="paypalError">{{ paypalError }}</div>

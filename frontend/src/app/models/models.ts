@@ -180,6 +180,9 @@ export interface PaymentSummary {
   method: PaymentMethod;
   amount: number;
   currency: string;
+  payPalAmount: number;
+  payPalCurrency: string;
+  exchangeRate: number;
   approvalUrl?: string | null;
   receiptNumber?: string | null;
   failureReason?: string | null;
@@ -207,6 +210,7 @@ export interface PayPalOrder {
 export interface PayPalCheckoutConfiguration {
   clientToken: string;
   currency: string;
+  exchangeRate: number;
   isSandbox: boolean;
 }
 
@@ -222,6 +226,9 @@ export interface CashierPayment {
   startAt: string;
   amount: number;
   currency: string;
+  payPalAmount: number;
+  payPalCurrency: string;
+  exchangeRate: number;
   status: PaymentStatus;
   method: PaymentMethod;
   providerOrderId?: string | null;

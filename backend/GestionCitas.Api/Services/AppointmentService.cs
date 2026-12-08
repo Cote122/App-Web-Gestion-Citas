@@ -16,7 +16,7 @@ public class AppointmentService(
     IOptions<PayPalOptions>? payPalOptions = null)
 {
     private readonly PatientReschedulingPolicy policy = new(db, options ?? Options.Create(new AppointmentPolicyOptions()));
-    private readonly string paymentCurrency = (payPalOptions?.Value.Currency ?? "USD").ToUpperInvariant();
+    private readonly PayPalOptions paymentSettings = payPalOptions?.Value ?? new PayPalOptions();
     public async Task<(AppointmentDto? Appointment, string? Error)> CreateAsync(Guid patientId, Guid slotId)
     {
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
@@ -298,7 +298,7 @@ public class AppointmentService(
             {
                 AppointmentId = appointment.Id,
                 Amount = appointment.Slot.Professional.Specialty.Price,
-                Currency = paymentCurrency
+                Currency = paymentSettings.LocalCurrency.ToUpperInvariant()
             };
         }
 
@@ -382,7 +382,7 @@ public class AppointmentService(
     private static string GenerateCode() =>
         $"CIT-{PeruClock.Now:yyyy}-{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}";
 
-    private static AppointmentDto ToDto(Appointment appointment, AvailabilitySlot slot) =>
+    private AppointmentDto ToDto(Appointment appointment, AvailabilitySlot slot) =>
         new(
             appointment.Id,
             appointment.Code,
@@ -398,6 +398,6 @@ public class AppointmentService(
             appointment.AttendanceStatus.ToString(),
             appointment.AttendanceRequestedAt,
             appointment.AttendanceRespondedAt,
-            appointment.Payment is null ? null : PaymentService.ToSummary(appointment.Payment));
+            appointment.Payment is null ? null : PaymentService.ToSummary(appointment.Payment, paymentSettings));
 }
 

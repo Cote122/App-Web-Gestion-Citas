@@ -6,6 +6,9 @@ public record PaymentSummaryDto(
     string Method,
     decimal Amount,
     string Currency,
+    decimal PayPalAmount,
+    string PayPalCurrency,
+    decimal ExchangeRate,
     string? ApprovalUrl,
     string? ReceiptNumber,
     string? FailureReason,
@@ -24,6 +27,9 @@ public record CashierPaymentDto(
     DateTimeOffset StartAt,
     decimal Amount,
     string Currency,
+    decimal PayPalAmount,
+    string PayPalCurrency,
+    decimal ExchangeRate,
     string Status,
     string Method,
     string? ProviderOrderId,
@@ -50,6 +56,7 @@ public record PayPalOrderDto(
 public record PayPalCheckoutConfigurationDto(
     string ClientToken,
     string Currency,
+    decimal ExchangeRate,
     bool IsSandbox);
 
 public record RegisterCashPaymentRequest(string? Notes);

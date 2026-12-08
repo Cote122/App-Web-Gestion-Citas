@@ -138,6 +138,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
         modelBuilder.Entity<PaymentAttempt>(entity =>
         {
+            entity.Property(x => x.ChargedAmount).HasPrecision(10, 2);
+            entity.Property(x => x.ExchangeRate).HasPrecision(12, 6);
             entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
             entity.HasIndex(x => x.ProviderOrderId).IsUnique();
             entity.HasIndex(x => new { x.PaymentId, x.AttemptNumber }).IsUnique();

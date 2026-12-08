@@ -13,7 +13,7 @@ public class Payment
     public decimal Amount { get; set; }
 
     [MaxLength(3)]
-    public string Currency { get; set; } = "USD";
+    public string Currency { get; set; } = "PEN";
 
     public PaymentStatus Status { get; set; } = PaymentStatus.Pendiente;
     public PaymentMethod Method { get; set; } = PaymentMethod.Pendiente;
@@ -51,6 +51,13 @@ public class PaymentAttempt
 
     [MaxLength(1200)]
     public string ApprovalUrl { get; set; } = string.Empty;
+
+    public decimal ChargedAmount { get; set; }
+
+    [MaxLength(3)]
+    public string ChargedCurrency { get; set; } = "USD";
+
+    public decimal ExchangeRate { get; set; } = 1m;
 
     [MaxLength(64)]
     public string? CaptureId { get; set; }

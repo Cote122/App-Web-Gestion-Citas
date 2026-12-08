@@ -25,6 +25,7 @@ public class PaymentService(
             return (new PayPalCheckoutConfigurationDto(
                 clientToken,
                 settings.Currency.ToUpperInvariant(),
+                settings.PenPerUsd,
                 settings.BaseUrl.Contains("sandbox", StringComparison.OrdinalIgnoreCase)), null);
         }
         catch (PayPalGatewayException exception)
@@ -45,7 +46,7 @@ public class PaymentService(
             return (null, "El pago se habilita después de confirmar la asistencia.");
 
         var payment = await EnsurePaymentAsync(appointment, cancellationToken);
-        return (ToSummary(payment), null);
+        return (ToSummary(payment, settings), null);
     }
 
     public async Task<(PayPalLinkDto? Link, string? Error)> CreatePatientPayPalLinkAsync(
@@ -82,8 +83,8 @@ public class PaymentService(
                 payment.Id,
                 attempt.ProviderOrderId,
                 payment.Status.ToString(),
-                payment.Amount,
-                payment.Currency), null);
+                attempt.ChargedAmount,
+                attempt.ChargedCurrency), null);
     }
 
     public async Task<(PayPalLinkDto? Link, string? Error)> CreateCashierPayPalLinkAsync(
@@ -108,7 +109,7 @@ public class PaymentService(
                 cancellationToken);
         if (attempt is null) return (null, "No se encontró la operación de PayPal.");
         if (attempt.Payment.Status == PaymentStatus.Pagado)
-            return (ToSummary(attempt.Payment), null);
+            return (ToSummary(attempt.Payment, settings), null);
         if (attempt.Status != PaymentAttemptStatus.Creado)
             return (null, "Este enlace de pago ya no está vigente.");
 
@@ -126,7 +127,7 @@ public class PaymentService(
             return (null, attempt.FailureReason);
         }
 
-        var validationError = ValidateCompletedPayment(attempt.Payment, result);
+        var validationError = ValidateCompletedPayment(attempt, result);
         if (validationError is not null)
         {
             await MarkFailedAsync(attempt, validationError, cancellationToken);
@@ -135,7 +136,7 @@ public class PaymentService(
 
         MarkPaid(attempt.Payment, attempt, result.CaptureId!, PaymentMethod.PayPal, null);
         await db.SaveChangesAsync(cancellationToken);
-        return (ToSummary(attempt.Payment), null);
+        return (ToSummary(attempt.Payment, settings), null);
     }
 
     public async Task<(PaymentSummaryDto? Payment, string? Error)> CancelPatientPayPalAsync(
@@ -151,7 +152,7 @@ public class PaymentService(
                 cancellationToken);
         if (attempt is null) return (null, "No se encontró la operación de PayPal.");
         if (attempt.Payment.Status == PaymentStatus.Pagado)
-            return (ToSummary(attempt.Payment), null);
+            return (ToSummary(attempt.Payment, settings), null);
 
         if (attempt.Status == PaymentAttemptStatus.Creado)
         {
@@ -165,7 +166,7 @@ public class PaymentService(
             await db.SaveChangesAsync(cancellationToken);
         }
 
-        return (ToSummary(attempt.Payment), null);
+        return (ToSummary(attempt.Payment, settings), null);
     }
 
     public async Task<List<CashierPaymentDto>> CashierPaymentsAsync(
@@ -264,7 +265,7 @@ public class PaymentService(
 
         if (string.Equals(result.Status, "COMPLETED", StringComparison.OrdinalIgnoreCase))
         {
-            var validationError = ValidateCompletedPayment(payment, result);
+            var validationError = ValidateCompletedPayment(attempt, result);
             if (validationError is not null)
             {
                 await MarkFailedAsync(attempt, validationError, cancellationToken);
@@ -305,8 +306,8 @@ public class PaymentService(
                 attempt.ProviderOrderId,
                 attempt.ApprovalUrl,
                 payment.Status.ToString(),
-                payment.Amount,
-                payment.Currency), null);
+                attempt.ChargedAmount,
+                attempt.ChargedCurrency), null);
     }
 
     private async Task<(PaymentAttempt? Attempt, string? Error)> CreatePayPalOrderAsync(
@@ -316,6 +317,16 @@ public class PaymentService(
     {
         if (!CanPay(payment)) return (null, "Esta cita no admite un pago en este momento.");
         if (payment.Status == PaymentStatus.Pagado) return (null, "La cita ya está pagada.");
+
+        var (chargedAmount, chargedCurrency, exchangeRate, conversionError) = PayPalCharge(payment, settings);
+        if (conversionError is not null)
+        {
+            payment.Status = PaymentStatus.Fallido;
+            payment.FailureReason = conversionError;
+            payment.UpdatedAt = PeruClock.Now;
+            await db.SaveChangesAsync(cancellationToken);
+            return (null, conversionError);
+        }
 
         var attemptNumber = payment.Attempts.Count == 0
             ? 1
@@ -328,8 +339,8 @@ public class PaymentService(
         try
         {
             order = await payPal.CreateOrderAsync(
-                payment.Amount,
-                payment.Currency,
+                chargedAmount,
+                chargedCurrency,
                 payment.Id.ToString("N"),
                 $"Cita {payment.Appointment.Code} - {payment.Appointment.Slot.Professional.Specialty.Name}",
                 returnUrl,
@@ -373,6 +384,9 @@ public class PaymentService(
             AttemptNumber = attemptNumber,
             ProviderOrderId = order.OrderId,
             ApprovalUrl = order.ApprovalUrl ?? string.Empty,
+            ChargedAmount = chargedAmount,
+            ChargedCurrency = chargedCurrency,
+            ExchangeRate = exchangeRate,
             Status = PaymentAttemptStatus.Creado,
             CreatedAt = now
         };
@@ -395,7 +409,7 @@ public class PaymentService(
             AppointmentId = appointment.Id,
             Appointment = appointment,
             Amount = appointment.Slot.Professional.Specialty.Price,
-            Currency = settings.Currency.ToUpperInvariant()
+            Currency = settings.LocalCurrency.ToUpperInvariant()
         };
         await db.SaveChangesAsync(cancellationToken);
         return appointment.Payment;
@@ -417,7 +431,7 @@ public class PaymentService(
             {
                 AppointmentId = appointment.Id,
                 Amount = appointment.Slot.Professional.Specialty.Price,
-                Currency = settings.Currency.ToUpperInvariant()
+                Currency = settings.LocalCurrency.ToUpperInvariant()
             };
         }
         await db.SaveChangesAsync(cancellationToken);
@@ -476,16 +490,39 @@ public class PaymentService(
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    private static string? ValidateCompletedPayment(Payment payment, PayPalOrderResult result)
+    private static string? ValidateCompletedPayment(PaymentAttempt attempt, PayPalOrderResult result)
     {
         if (!string.Equals(result.Status, "COMPLETED", StringComparison.OrdinalIgnoreCase))
             return $"PayPal informó el estado {result.Status}; el pago todavía no está completado.";
         if (string.IsNullOrWhiteSpace(result.CaptureId))
             return "PayPal indicó que la orden terminó, pero no devolvió el identificador de captura.";
-        if (result.CapturedAmount != payment.Amount ||
-            !string.Equals(result.CapturedCurrency, payment.Currency, StringComparison.OrdinalIgnoreCase))
+        if (result.CapturedAmount != attempt.ChargedAmount ||
+            !string.Equals(result.CapturedCurrency, attempt.ChargedCurrency, StringComparison.OrdinalIgnoreCase))
             return "El monto o la moneda confirmados por PayPal no coinciden con la cita.";
         return null;
+    }
+
+    private static (decimal Amount, string Currency, decimal ExchangeRate, string? Error) PayPalCharge(
+        Payment payment,
+        PayPalOptions options)
+    {
+        var localCurrency = payment.Currency.ToUpperInvariant();
+        var chargeCurrency = options.Currency.ToUpperInvariant();
+        if (string.Equals(localCurrency, chargeCurrency, StringComparison.OrdinalIgnoreCase))
+            return (payment.Amount, chargeCurrency, 1m, null);
+
+        if (!string.Equals(localCurrency, "PEN", StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(chargeCurrency, "USD", StringComparison.OrdinalIgnoreCase))
+            return (0m, chargeCurrency, 0m, $"No existe una conversión configurada de {localCurrency} a {chargeCurrency}.");
+
+        if (options.PenPerUsd <= 0)
+            return (0m, chargeCurrency, 0m, "El tipo de cambio de soles a dólares no es válido.");
+
+        var amount = decimal.Round(payment.Amount / options.PenPerUsd, 2, MidpointRounding.AwayFromZero);
+        if (amount <= 0)
+            return (0m, chargeCurrency, options.PenPerUsd, "El importe convertido para PayPal no es válido.");
+
+        return (amount, chargeCurrency, options.PenPerUsd, null);
     }
 
     private string GatewayMessage(PayPalGatewayException exception)
@@ -502,15 +539,21 @@ public class PaymentService(
         payment.Appointment.AttendanceStatus == AttendanceConfirmationStatus.Confirmada &&
         payment.Appointment.Slot.StartAt > DateTimeOffset.UtcNow;
 
-    public static PaymentSummaryDto ToSummary(Payment payment)
+    public static PaymentSummaryDto ToSummary(Payment payment, PayPalOptions? options = null)
     {
         var latest = payment.Attempts.OrderByDescending(x => x.AttemptNumber).FirstOrDefault();
+        var quote = latest is not null && latest.ChargedAmount > 0
+            ? (latest.ChargedAmount, latest.ChargedCurrency, latest.ExchangeRate, (string?)null)
+            : PayPalCharge(payment, options ?? new PayPalOptions());
         return new PaymentSummaryDto(
             payment.Id,
             payment.Status.ToString(),
             payment.Method.ToString(),
             payment.Amount,
             payment.Currency,
+            quote.Item1,
+            quote.Item2,
+            quote.Item3,
             latest?.Status == PaymentAttemptStatus.Creado && !string.IsNullOrWhiteSpace(latest.ApprovalUrl)
                 ? latest.ApprovalUrl
                 : null,
@@ -520,9 +563,12 @@ public class PaymentService(
             CanPay(payment) && payment.Status != PaymentStatus.Pagado);
     }
 
-    private static CashierPaymentDto ToCashierDto(Payment payment)
+    private CashierPaymentDto ToCashierDto(Payment payment)
     {
         var latest = payment.Attempts.OrderByDescending(x => x.AttemptNumber).FirstOrDefault();
+        var quote = latest is not null && latest.ChargedAmount > 0
+            ? (latest.ChargedAmount, latest.ChargedCurrency, latest.ExchangeRate, (string?)null)
+            : PayPalCharge(payment, settings);
         var appointment = payment.Appointment;
         return new CashierPaymentDto(
             payment.Id,
@@ -536,6 +582,9 @@ public class PaymentService(
             appointment.Slot.StartAt,
             payment.Amount,
             payment.Currency,
+            quote.Item1,
+            quote.Item2,
+            quote.Item3,
             payment.Status.ToString(),
             payment.Method.ToString(),
             latest?.ProviderOrderId,

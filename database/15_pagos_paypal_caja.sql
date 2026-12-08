@@ -15,7 +15,7 @@ BEGIN TRY
             Id UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_Payments PRIMARY KEY,
             AppointmentId UNIQUEIDENTIFIER NOT NULL,
             Amount DECIMAL(10,2) NOT NULL,
-            Currency NVARCHAR(3) NOT NULL CONSTRAINT DF_Payments_Currency DEFAULT N'USD',
+            Currency NVARCHAR(3) NOT NULL CONSTRAINT DF_Payments_Currency DEFAULT N'PEN',
             Status NVARCHAR(20) NOT NULL CONSTRAINT DF_Payments_Status DEFAULT N'Pendiente',
             Method NVARCHAR(20) NOT NULL CONSTRAINT DF_Payments_Method DEFAULT N'Pendiente',
             ReceiptNumber NVARCHAR(40) NULL,
@@ -54,6 +54,9 @@ BEGIN TRY
             AttemptNumber INT NOT NULL,
             ProviderOrderId NVARCHAR(64) NOT NULL,
             ApprovalUrl NVARCHAR(1200) NOT NULL,
+            ChargedAmount DECIMAL(10,2) NOT NULL,
+            ChargedCurrency NVARCHAR(3) NOT NULL,
+            ExchangeRate DECIMAL(12,6) NOT NULL,
             CaptureId NVARCHAR(64) NULL,
             Status NVARCHAR(20) NOT NULL CONSTRAINT DF_PaymentAttempts_Status DEFAULT N'Creado',
             FailureReason NVARCHAR(500) NULL,
@@ -63,10 +66,46 @@ BEGIN TRY
             CONSTRAINT FK_PaymentAttempts_Payments FOREIGN KEY (PaymentId)
                 REFERENCES dbo.Payments(Id),
             CONSTRAINT CK_PaymentAttempts_Number CHECK (AttemptNumber > 0),
+            CONSTRAINT CK_PaymentAttempts_ChargedAmount CHECK (ChargedAmount > 0),
+            CONSTRAINT CK_PaymentAttempts_ChargedCurrency CHECK (LEN(ChargedCurrency) = 3),
+            CONSTRAINT CK_PaymentAttempts_ExchangeRate CHECK (ExchangeRate > 0),
             CONSTRAINT CK_PaymentAttempts_Status CHECK
                 (Status IN (N'Creado', N'Capturado', N'Fallido', N'Cancelado', N'Reemplazado'))
         );
     END;
+
+    IF COL_LENGTH(N'dbo.PaymentAttempts', N'ChargedAmount') IS NULL
+        ALTER TABLE dbo.PaymentAttempts ADD ChargedAmount DECIMAL(10,2) NOT NULL
+            CONSTRAINT DF_PaymentAttempts_ChargedAmount DEFAULT 0;
+
+    IF COL_LENGTH(N'dbo.PaymentAttempts', N'ChargedCurrency') IS NULL
+        ALTER TABLE dbo.PaymentAttempts ADD ChargedCurrency NVARCHAR(3) NOT NULL
+            CONSTRAINT DF_PaymentAttempts_ChargedCurrency DEFAULT N'USD';
+
+    IF COL_LENGTH(N'dbo.PaymentAttempts', N'ExchangeRate') IS NULL
+        ALTER TABLE dbo.PaymentAttempts ADD ExchangeRate DECIMAL(12,6) NOT NULL
+            CONSTRAINT DF_PaymentAttempts_ExchangeRate DEFAULT 1;
+
+    /* Corrige pagos pendientes creados por una versión anterior, siempre que
+       todavía no tengan una orden enviada a PayPal. */
+    UPDATE pay
+       SET Currency = N'PEN'
+    FROM dbo.Payments pay
+    WHERE pay.Currency = N'USD'
+      AND pay.Status <> N'Pagado'
+      AND NOT EXISTS
+          (SELECT 1 FROM dbo.PaymentAttempts pa WHERE pa.PaymentId = pay.Id);
+
+    UPDATE pa
+       SET ChargedAmount = CASE
+               WHEN pay.Currency = N'PEN' THEN ROUND(pay.Amount / 3.50, 2)
+               ELSE pay.Amount
+           END,
+           ChargedCurrency = N'USD',
+           ExchangeRate = CASE WHEN pay.Currency = N'PEN' THEN 3.50 ELSE 1 END
+    FROM dbo.PaymentAttempts pa
+    INNER JOIN dbo.Payments pay ON pay.Id = pa.PaymentId
+    WHERE pa.ChargedAmount = 0;
 
     IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.Payments') AND name = N'UX_Payments_AppointmentId')
         CREATE UNIQUE INDEX UX_Payments_AppointmentId ON dbo.Payments(AppointmentId);
@@ -85,7 +124,7 @@ BEGIN TRY
         Id, AppointmentId, Amount, Currency, Status, Method, CreatedAt
     )
     SELECT
-        NEWID(), a.Id, s.Price, N'USD', N'Pendiente', N'Pendiente',
+        NEWID(), a.Id, s.Price, N'PEN', N'Pendiente', N'Pendiente',
         SWITCHOFFSET(SYSDATETIMEOFFSET(), '-05:00')
     FROM dbo.Appointments a
     INNER JOIN dbo.AvailabilitySlots av ON av.Id = a.SlotId

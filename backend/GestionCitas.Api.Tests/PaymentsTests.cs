@@ -36,7 +36,9 @@ public class PaymentsTests
         Assert.NotNull(result.Appointment?.Payment);
         Assert.Equal("Pendiente", result.Appointment!.Payment!.Status);
         Assert.Equal(25m, result.Appointment.Payment.Amount);
-        Assert.Equal("USD", result.Appointment.Payment.Currency);
+        Assert.Equal("PEN", result.Appointment.Payment.Currency);
+        Assert.Equal(7.14m, result.Appointment.Payment.PayPalAmount);
+        Assert.Equal("USD", result.Appointment.Payment.PayPalCurrency);
         Assert.Single(await db.Payments.ToListAsync());
     }
 
@@ -52,16 +54,18 @@ public class PaymentsTests
         appointment.Payment = new Payment
         {
             Amount = appointment.Slot.Professional.Specialty.Price,
-            Currency = "USD"
+            Currency = "PEN"
         };
         await db.SaveChangesAsync();
 
-        var gateway = new FakePayPalGateway(appointment.Payment.Amount, appointment.Payment.Currency);
+        var gateway = new FakePayPalGateway(7.14m, "USD");
         var service = Service(db, gateway);
 
         var link = await service.CreatePatientPayPalLinkAsync(data.PatientId, data.AppointmentId);
         Assert.Null(link.Error);
         Assert.Equal("ORDER-TEST", link.Link?.OrderId);
+        Assert.Equal(7.14m, link.Link?.Amount);
+        Assert.Equal("USD", link.Link?.Currency);
 
         var capture = await service.CapturePatientPayPalAsync(data.PatientId, "ORDER-TEST");
         Assert.Null(capture.Error);
@@ -80,15 +84,20 @@ public class PaymentsTests
             .Include(x => x.Slot).ThenInclude(x => x.Professional).ThenInclude(x => x.Specialty)
             .SingleAsync(x => x.Id == data.AppointmentId);
         appointment.AttendanceStatus = AttendanceConfirmationStatus.Confirmada;
-        appointment.Payment = new Payment { Amount = 25m, Currency = "USD" };
+        appointment.Payment = new Payment { Amount = 25m, Currency = "PEN" };
         await db.SaveChangesAsync();
 
-        var service = Service(db, new FakePayPalGateway(25m, "USD"));
+        var service = Service(db, new FakePayPalGateway(7.14m, "USD"));
         var order = await service.CreatePatientPayPalOrderAsync(data.PatientId, data.AppointmentId);
 
         Assert.Null(order.Error);
         Assert.Equal("ORDER-TEST", order.Order?.OrderId);
-        Assert.Equal(string.Empty, (await db.PaymentAttempts.SingleAsync()).ApprovalUrl);
+        Assert.Equal(7.14m, order.Order?.Amount);
+        var attempt = await db.PaymentAttempts.SingleAsync();
+        Assert.Equal(string.Empty, attempt.ApprovalUrl);
+        Assert.Equal(7.14m, attempt.ChargedAmount);
+        Assert.Equal("USD", attempt.ChargedCurrency);
+        Assert.Equal(3.50m, attempt.ExchangeRate);
     }
 
     [Fact]
@@ -102,6 +111,7 @@ public class PaymentsTests
         Assert.Null(configuration.Error);
         Assert.Equal("CLIENT-TOKEN-TEST", configuration.Configuration?.ClientToken);
         Assert.Equal("USD", configuration.Configuration?.Currency);
+        Assert.Equal(3.50m, configuration.Configuration?.ExchangeRate);
         Assert.True(configuration.Configuration!.IsSandbox);
     }
 
@@ -122,7 +132,7 @@ public class PaymentsTests
             .Include(x => x.Slot).ThenInclude(x => x.Professional).ThenInclude(x => x.Specialty)
             .SingleAsync(x => x.Id == data.AppointmentId);
         appointment.AttendanceStatus = AttendanceConfirmationStatus.Confirmada;
-        appointment.Payment = new Payment { Amount = 25m, Currency = "USD" };
+        appointment.Payment = new Payment { Amount = 25m, Currency = "PEN" };
         db.Users.Add(cashier);
         await db.SaveChangesAsync();
 
@@ -139,7 +149,12 @@ public class PaymentsTests
 
     private static PaymentService Service(AppDbContext db, IPayPalGateway gateway)
     {
-        var options = Options.Create(new PayPalOptions { Currency = "USD" });
+        var options = Options.Create(new PayPalOptions
+        {
+            Currency = "USD",
+            LocalCurrency = "PEN",
+            PenPerUsd = 3.50m
+        });
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
@@ -168,14 +183,18 @@ public class PaymentsTests
             string? returnUrl,
             string? cancelUrl,
             string idempotencyKey,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(new PayPalOrderResult(
+            CancellationToken cancellationToken = default)
+        {
+            Assert.Equal(amount, requestedAmount);
+            Assert.Equal(currency, requestedCurrency);
+            return Task.FromResult(new PayPalOrderResult(
                 "ORDER-TEST",
                 "CREATED",
                 returnUrl is null ? null : "https://www.sandbox.paypal.com/checkoutnow?token=ORDER-TEST",
                 null,
                 null,
                 null));
+        }
 
         public Task<PayPalOrderResult> CaptureOrderAsync(
             string orderId,
