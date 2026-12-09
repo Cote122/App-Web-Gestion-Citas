@@ -291,12 +291,14 @@ public class AppointmentService(
 
         if (status == AttendanceConfirmationStatus.Confirmada && appointment.Payment is null)
         {
-            appointment.Payment = new Payment
+            var payment = new Payment
             {
                 AppointmentId = appointment.Id,
                 Amount = appointment.Slot.Professional.Specialty.Price,
                 Currency = paymentSettings.LocalCurrency.ToUpperInvariant()
             };
+            appointment.Payment = payment;
+            db.Payments.Add(payment);
         }
 
         db.AppointmentAuditLogs.Add(new AppointmentAuditLog

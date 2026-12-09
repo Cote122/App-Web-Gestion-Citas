@@ -2,6 +2,7 @@ using GestionCitas.Api.Data;
 using GestionCitas.Api.Models;
 using GestionCitas.Api.Services;
 using GestionCitas.Api.Services.Payments;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
@@ -21,7 +22,11 @@ public class PaymentsTests
     [Fact]
     public async Task PatientCanConfirmAttendanceWithoutEmailRequest_AndCreatesPendingPayment()
     {
-        await using var db = Memory(Guid.NewGuid().ToString());
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options;
+        await using var db = new PaymentSqliteDbContext(options);
+        await db.Database.EnsureCreatedAsync();
         var data = TestAppointments.Seed(db);
 
         var result = await new AppointmentService(db).RespondAttendanceAsync(
@@ -37,6 +42,15 @@ public class PaymentsTests
         Assert.Equal(7.14m, result.Appointment.Payment.PayPalAmount);
         Assert.Equal("USD", result.Appointment.Payment.PayPalCurrency);
         Assert.Single(await db.Payments.ToListAsync());
+    }
+
+    private sealed class PaymentSqliteDbContext(DbContextOptions<AppDbContext> options) : AppDbContext(options)
+    {
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            base.OnModelCreating(modelBuilder);
+            modelBuilder.Entity<AvailabilitySlot>().Property(x => x.RowVersion).ValueGeneratedNever();
+        }
     }
 
     [Fact]

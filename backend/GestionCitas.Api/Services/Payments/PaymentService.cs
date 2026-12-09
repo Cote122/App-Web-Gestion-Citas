@@ -391,6 +391,7 @@ public class PaymentService(
             CreatedAt = now
         };
         payment.Attempts.Add(attempt);
+        db.PaymentAttempts.Add(attempt);
         payment.Status = PaymentStatus.EnProceso;
         payment.Method = PaymentMethod.PayPal;
         payment.FailureReason = null;
@@ -404,15 +405,17 @@ public class PaymentService(
     {
         if (appointment.Payment is not null) return appointment.Payment;
 
-        appointment.Payment = new Payment
+        var payment = new Payment
         {
             AppointmentId = appointment.Id,
             Appointment = appointment,
             Amount = appointment.Slot.Professional.Specialty.Price,
             Currency = settings.LocalCurrency.ToUpperInvariant()
         };
+        appointment.Payment = payment;
+        db.Payments.Add(payment);
         await db.SaveChangesAsync(cancellationToken);
-        return appointment.Payment;
+        return payment;
     }
 
     private async Task EnsureConfirmedPaymentsAsync(CancellationToken cancellationToken)
@@ -427,12 +430,14 @@ public class PaymentService(
 
         foreach (var appointment in missing)
         {
-            appointment.Payment = new Payment
+            var payment = new Payment
             {
                 AppointmentId = appointment.Id,
                 Amount = appointment.Slot.Professional.Specialty.Price,
                 Currency = settings.LocalCurrency.ToUpperInvariant()
             };
+            appointment.Payment = payment;
+            db.Payments.Add(payment);
         }
         await db.SaveChangesAsync(cancellationToken);
     }
