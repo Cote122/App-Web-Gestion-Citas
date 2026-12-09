@@ -83,7 +83,10 @@ public class AdminPrescriptionsController(AppDbContext db, ILogger<AdminPrescrip
                 Reason = dto.Reason.Trim(), PreviousContent = previous, UpdatedContent = updated,
                 PreviousVersion = previousVersion, UpdatedVersion = PrescriptionContent.Version(updated) });
             await db.SaveChangesAsync(token); await transaction.CommitAsync(token);
-            return PrivateOk(await Dto(row, token));
+            var result = await Dto(row, token);
+            await this.AuditAsync(AuditCategories.Prescriptions, "Corrección de receta",
+                $"Receta de {result.Patient} (DNI {result.PatientDni}). Motivo: {dto.Reason.Trim()}");
+            return PrivateOk(result);
         }
         catch (DbUpdateConcurrencyException) { return Conflict(new { message = "La receta cambió. Vuelve a abrirla antes de guardar." }); }
         catch (SqlException error) when (error.Number == 1205) { return Conflict(new { message = "Otra operación modificó la receta. Actualiza la información." }); }

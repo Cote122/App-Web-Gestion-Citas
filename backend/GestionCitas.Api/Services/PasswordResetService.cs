@@ -20,6 +20,7 @@ public class PasswordResetService(
     SmtpEmailSender emailSender,
     SessionRevocationService sessions,
     IHostEnvironment environment,
+    AuditService audit,
     ILogger<PasswordResetService> logger)
 {
     public static readonly TimeSpan LinkLifetime = TimeSpan.FromMinutes(30);
@@ -85,6 +86,8 @@ public class PasswordResetService(
         await db.SaveChangesAsync(cancellationToken);
         sessions.RevokeAll(user.Id);
         logger.LogInformation("HU-04: contraseña restablecida para el usuario {UserId}.", user.Id);
+        await audit.RecordAsync(new AuditActor(user.Id, user.FullName, user.Role), AuditCategories.Account,
+            "Restablecimiento de contraseña", "Cambió su contraseña con el enlace enviado a su correo.");
         return null;
     }
 

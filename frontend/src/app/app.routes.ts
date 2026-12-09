@@ -13,6 +13,7 @@ import { AdminProfessionalsComponent } from './pages/admin/professionals/admin-p
 import { AdminPatientsComponent } from './pages/admin/patients/admin-patients.component';
 import { AdminSchedulesComponent } from './pages/admin/schedules/admin-schedules.component';
 import { AdminUsersComponent } from './pages/admin/users/admin-users.component';
+import { AdminAuditComponent } from './pages/admin/audit/admin-audit.component';
 import { AdminStatisticsComponent } from './pages/admin/statistics/admin-statistics.component';
 import { AgendaComponent } from './pages/agenda/agenda.component';
 import { ProfessionalAbsencesComponent } from './pages/professional/absences/professional-absences.component';
@@ -49,6 +50,7 @@ export const routes: Routes = [
       // HU-31: lista y exportación de pacientes (solo Administrador).
       { path: 'admin/patients', component: AdminPatientsComponent, canActivate: [adminGuard] },
       { path: 'admin/schedules', component: AdminSchedulesComponent, canActivate: [adminGuard] },
+      { path: 'admin/audit', component: AdminAuditComponent, canActivate: [adminGuard] },
       { path: 'agenda', component: AgendaComponent, canActivate: [professionalGuard] },
       { path: 'agenda/atencion/:appointmentId', component: MedicalAttentionComponent, canActivate: [professionalGuard] },
       { path: 'professional/absences', component: ProfessionalAbsencesComponent, canActivate: [professionalGuard] },

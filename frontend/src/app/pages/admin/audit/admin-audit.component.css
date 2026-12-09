@@ -1,0 +1,38 @@
+/* HU-33: complementa admin.css. */
+.card { padding: 26px 30px; }
+
+.filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-top: 20px; }
+.filters .form-field input, .filters .form-field select { min-height: 42px; }
+.filters input[type="date"] { width: 160px; }
+.filters select { width: 170px; }
+.filters .search { flex: 1; min-width: 220px; }
+.filters .search input { width: 100%; }
+.filter-buttons { display: flex; gap: 8px; }
+.filter-buttons .btn { min-height: 42px; }
+
+.count { margin: 18px 0 0; color: #4d6074; font-weight: 600; font-size: 14px; }
+td { padding-top: 12px; padding-bottom: 12px; }
+.when { font-variant-numeric: tabular-nums; white-space: nowrap; color: #3f566c; font-weight: 600; }
+.action { font-weight: 700; color: var(--primary-dark); }
+.detail { color: #3f566c; overflow-wrap: anywhere; }
+
+/* Intentos fallidos resaltados en rojo. */
+tr.failure { background: #fdf5f5; }
+tr.failure:hover { background: #fbeeee; }
+tr.failure .action { color: #b42f2f; }
+
+.chip { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.tone-0 { background: #e8f1fb; color: #1d5b98; }
+.tone-1 { background: #eef0fb; color: #3d4aa3; }
+.tone-2 { background: #f2ecfb; color: #6a3fa6; }
+.tone-3 { background: #e3f6eb; color: #177348; }
+.tone-4 { background: #e4f5f6; color: #11707a; }
+.tone-5 { background: #fdf3e3; color: #8f520f; }
+.tone-6 { background: #e8f1fb; color: #0f4f8a; }
+.tone-7 { background: #fbecef; color: #a3344f; }
+.tone-8 { background: #eef3e4; color: #4f6b1d; }
+
+@media (max-width: 620px) {
+  .card { padding: 20px 18px; }
+  .filters .form-field, .filters input[type="date"], .filters select { width: 100%; }
+}

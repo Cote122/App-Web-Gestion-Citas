@@ -1,6 +1,7 @@
 using GestionCitas.Api.Data;
 using GestionCitas.Api.Dtos;
 using GestionCitas.Api.Models;
+using GestionCitas.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -40,6 +41,7 @@ public class AdminSpecialtiesController(AppDbContext db) : ControllerBase
 
         db.Specialties.Add(specialty);
         await db.SaveChangesAsync();
+        await this.AuditAsync(AuditCategories.Specialties, "Registro de especialidad", $"{specialty.Name} · precio S/ {specialty.Price:0.00}.");
         return Ok(ToDto(specialty, 0));
     }
 
@@ -56,6 +58,7 @@ public class AdminSpecialtiesController(AppDbContext db) : ControllerBase
         specialty.Description = request.Description?.Trim() ?? string.Empty;
         specialty.Price = request.Price;
         await db.SaveChangesAsync();
+        await this.AuditAsync(AuditCategories.Specialties, "Edición de especialidad", $"{specialty.Name} · precio S/ {specialty.Price:0.00}.");
 
         return Ok(ToDto(specialty, await db.Professionals.CountAsync(x => x.SpecialtyId == id)));
     }
@@ -67,8 +70,12 @@ public class AdminSpecialtiesController(AppDbContext db) : ControllerBase
         var specialty = await db.Specialties.FirstOrDefaultAsync(x => x.Id == id);
         if (specialty is null) return NotFound(new { message = "Especialidad no encontrada." });
 
+        var wasActive = specialty.IsActive;
         specialty.IsActive = request.IsActive;
         await db.SaveChangesAsync();
+        if (wasActive != specialty.IsActive)
+            await this.AuditAsync(AuditCategories.Specialties,
+                specialty.IsActive ? "Activación de especialidad" : "Desactivación de especialidad", $"{specialty.Name}.");
 
         return Ok(ToDto(specialty, await db.Professionals.CountAsync(x => x.SpecialtyId == id)));
     }

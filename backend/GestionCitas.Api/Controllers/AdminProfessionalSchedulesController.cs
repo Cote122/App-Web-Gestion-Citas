@@ -118,6 +118,8 @@ public class AdminProfessionalSchedulesController(AppDbContext db) : ControllerB
         var created = await DbInitializer.EnsureAvailabilitySlotsAsync(db, now, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
+        await this.AuditAsync(AuditCategories.Schedules, "Actualización de horario semanal",
+            $"{professional.FullName}: {parsed.Count(x => x.IsEnabled)} bloques habilitados por semana.");
         return Ok(new { professional.Id, professional.FullName, professional.ScheduleConfigured,
             Slots = parsed.Select(x => new ScheduleEntry(x.DayOfWeek, x.StartTime.ToString(@"hh\:mm"), x.IsEnabled)),
             CreatedSlots = created });

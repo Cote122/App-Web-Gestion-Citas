@@ -80,6 +80,8 @@ public class AdminProfessionalsController(AppDbContext db, DniLookupService dniL
             return Conflict(new { message = "Ya existe una cuenta con ese DNI o correo." });
         }
 
+        await this.AuditAsync(AuditCategories.Professionals, "Registro de profesional",
+            $"{professional.FullName} · {specialty.Name} · cuenta {user.Email} (DNI {user.Dni}).");
         return Ok(ToDto(professional, specialty, user));
     }
 
@@ -97,6 +99,9 @@ public class AdminProfessionalsController(AppDbContext db, DniLookupService dniL
         professional.SpecialtyId = specialty!.Id;
         await db.SaveChangesAsync();
 
+        await this.AuditAsync(AuditCategories.Professionals, "Edición de profesional",
+            $"{professional.FullName} · {specialty.Name} · {(professional.Office.Length == 0 ? "consultorio sin indicar" : professional.Office.StartsWith("consultorio", StringComparison.OrdinalIgnoreCase) ? professional.Office : "consultorio " + professional.Office)}.");
+
         return Ok(ToDto(professional, specialty, professional.User));
     }
 
@@ -110,8 +115,14 @@ public class AdminProfessionalsController(AppDbContext db, DniLookupService dniL
             .FirstOrDefaultAsync(x => x.Id == id);
         if (professional is null) return NotFound(new { message = "Profesional no encontrado." });
 
+        var wasActive = professional.IsActive;
         professional.IsActive = request.IsActive;
         await db.SaveChangesAsync();
+
+        if (wasActive != professional.IsActive)
+            await this.AuditAsync(AuditCategories.Professionals,
+                professional.IsActive ? "Activación de profesional" : "Desactivación de profesional",
+                $"{professional.FullName} · {professional.Specialty.Name}.");
 
         return Ok(ToDto(professional, professional.Specialty, professional.User));
     }
