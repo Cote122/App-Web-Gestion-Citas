@@ -68,7 +68,7 @@
             <ng-template #unavailableHistory><small>No se pudo validar el historial de reprogramaciones.</small></ng-template>
           </div>
 
-          <div class="attendance-panel" *ngIf="item.attendanceRequestedAt">
+          <div class="attendance-panel" *ngIf="isActive(item)">
             <div>
               <small>Confirmación de asistencia</small>
               <b class="attendance-state" [ngClass]="attendanceClass(item)">

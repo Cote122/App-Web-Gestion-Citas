@@ -331,7 +331,6 @@ export class AppointmentsComponent implements OnInit {
 
   canRespondAttendance(item: Appointment): boolean {
     return this.isActive(item) &&
-      !!item.attendanceRequestedAt &&
       item.attendanceStatus === 'Pendiente';
   }
 

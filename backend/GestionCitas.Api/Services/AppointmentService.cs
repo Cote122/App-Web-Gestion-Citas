@@ -273,9 +273,6 @@ public class AppointmentService(
             appointment.Slot.StartAt <= DateTimeOffset.UtcNow)
             return (null, "Esta cita ya no admite confirmación de asistencia.");
 
-        if (appointment.AttendanceRequestedAt is null)
-            return (null, "Aún no se ha solicitado confirmación de asistencia para esta cita.");
-
         if (appointment.AttendanceStatus != AttendanceConfirmationStatus.Pendiente)
             return (null, "Ya registraste una respuesta de asistencia para esta cita.");
 

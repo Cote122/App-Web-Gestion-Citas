@@ -19,13 +19,10 @@ public class PaymentsTests
         .Options);
 
     [Fact]
-    public async Task ConfirmingAttendance_CreatesPendingPayment_UsingSpecialtyPrice()
+    public async Task PatientCanConfirmAttendanceWithoutEmailRequest_AndCreatesPendingPayment()
     {
         await using var db = Memory(Guid.NewGuid().ToString());
         var data = TestAppointments.Seed(db);
-        var appointment = await db.Appointments.SingleAsync(x => x.Id == data.AppointmentId);
-        appointment.AttendanceRequestedAt = DateTimeOffset.UtcNow;
-        await db.SaveChangesAsync();
 
         var result = await new AppointmentService(db).RespondAttendanceAsync(
             data.PatientId,
