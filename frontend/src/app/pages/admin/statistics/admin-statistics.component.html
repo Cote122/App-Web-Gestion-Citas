@@ -1,0 +1,78 @@
+<section class="card">
+  <div class="head stats-head">
+    <div>
+      <h2>Estadísticas de citas</h2>
+      <p *ngIf="data as stats; else defaultSub"><b>{{ stats.totals.total }}</b> {{ stats.totals.total === 1 ? 'cita' : 'citas' }} · del {{ formatDate(stats.from) }} al {{ formatDate(stats.to) }}</p>
+      <ng-template #defaultSub><p>Totales por estado y por especialidad. No muestra datos de pacientes.</p></ng-template>
+    </div>
+    <!-- Filtros compactos, en la misma fila del título -->
+    <form class="filters" (ngSubmit)="load()">
+      <div class="form-field">
+        <label for="from">Desde</label>
+        <input id="from" type="date" name="from" [(ngModel)]="from" required>
+      </div>
+      <div class="form-field">
+        <label for="to">Hasta</label>
+        <input id="to" type="date" name="to" [(ngModel)]="to" [min]="from" required>
+      </div>
+      <div class="form-field">
+        <label for="specialty">Especialidad</label>
+        <select id="specialty" name="specialty" [(ngModel)]="specialtyId">
+          <option value="">Todas</option>
+          <option *ngFor="let item of specialties" [value]="item.id">{{ item.name }}{{ item.isActive ? '' : ' (inactiva)' }}</option>
+        </select>
+      </div>
+      <button class="btn btn-primary" type="submit" [disabled]="loading">{{ loading ? 'Consultando...' : 'Consultar' }}</button>
+    </form>
+  </div>
+
+  <p class="error feedback" *ngIf="error">{{ error }}</p>
+  <p class="muted loading" *ngIf="loading && !data">Cargando estadísticas...</p>
+
+  <ng-container *ngIf="data as stats">
+    <!-- HU-30: anillos con el % de cada estado -->
+    <div class="rings">
+      <div class="ring-card" *ngFor="let status of statuses" [ngClass]="status.tone">
+        <div class="ring" [style.--p]="percent(stats.totals[status.key], stats.totals.total)">
+          <b>{{ percent(stats.totals[status.key], stats.totals.total) }}%</b>
+        </div>
+        <div>
+          <span>{{ status.label }}</span>
+          <strong>{{ stats.totals[status.key] }}</strong>
+        </div>
+      </div>
+    </div>
+
+    <div class="empty-box" *ngIf="!stats.totals.total">No hay citas en este periodo.</div>
+
+    <!-- HU-29: mapa de calor especialidad × estado -->
+    <div class="table-title">
+      <h3>Supervisión por especialidad</h3>
+      <span>Más intenso = más citas</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <colgroup>
+          <col style="width: 28%"><col style="width: 15%"><col style="width: 15%"><col style="width: 15%"><col style="width: 15%"><col style="width: 12%">
+        </colgroup>
+        <thead>
+          <tr>
+            <th>Especialidad</th>
+            <th class="center" *ngFor="let status of statuses"><i class="dot" [ngClass]="status.tone"></i>{{ status.label }}</th>
+            <th class="num">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let row of stats.bySpecialty" [class.zero]="!row.totals.total">
+            <td><span class="name">{{ row.specialtyName }}</span></td>
+            <td class="center heat" *ngFor="let status of statuses"
+                [style.background]="heat(row.totals[status.key], status.key, status.rgb)"
+                [class.strong]="isStrong(row.totals[status.key], status.key)">{{ row.totals[status.key] }}</td>
+            <td class="num"><b>{{ row.totals.total }}</b></td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="empty" *ngIf="!stats.bySpecialty.length">No hay especialidades para mostrar.</div>
+    </div>
+  </ng-container>
+</section>

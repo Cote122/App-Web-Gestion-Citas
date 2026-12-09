@@ -14,6 +14,8 @@ export class ConfirmModalComponent {
   @Input() message = '';
   @Input() confirmText = 'Confirmar';
   @Input() busy = false;
+  /** Color del botón de confirmar: rojo (por defecto) o verde. */
+  @Input() tone: 'danger' | 'success' = 'danger';
   @Output() confirmed = new EventEmitter<void>();
   @Output() cancelled = new EventEmitter<void>();
 

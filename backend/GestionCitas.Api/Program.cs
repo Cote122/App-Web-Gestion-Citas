@@ -37,6 +37,8 @@ builder.Services.AddHostedService<AppointmentCommunicationWorker>();
 builder.Services.AddHostedService<AvailabilitySlotGenerationWorker>();
 builder.Services.AddHostedService<EmailOutboxWorker>();
 builder.Services.AddScoped<AdminAppointmentChangeService>();
+// HU-33: bitácora de auditoría (operaciones relevantes: quién, cuándo y qué).
+builder.Services.AddSingleton<AuditService>();
 
 // HU-37: validación de DNI con servicio externo (token en DniApi:Token) y límite de consultas por IP.
 builder.Services.AddMemoryCache();

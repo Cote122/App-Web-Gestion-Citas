@@ -2,6 +2,7 @@ using System.Security.Claims;
 using GestionCitas.Api.Data;
 using GestionCitas.Api.Dtos;
 using GestionCitas.Api.Models;
+using GestionCitas.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -39,6 +40,7 @@ public class ProfileController(AppDbContext db) : ControllerBase
             if (string.IsNullOrWhiteSpace(request.CurrentPassword) ||
                 Hasher.VerifyHashedPassword(user, user.PasswordHash, request.CurrentPassword) == PasswordVerificationResult.Failed)
             {
+                await this.AuditAsync(AuditCategories.Account, "Cambio de correo fallido", "La contraseña actual no fue correcta.");
                 return BadRequest(new { field = "currentPassword", message = "La contraseña actual no es correcta." });
             }
 
@@ -46,9 +48,16 @@ public class ProfileController(AppDbContext db) : ControllerBase
                 return Conflict(new { field = "email", message = "Ese correo ya está registrado en otra cuenta." });
         }
 
+        var phoneChanged = !string.Equals(phone, user.Phone ?? string.Empty, StringComparison.Ordinal);
         user.Email = email;
         user.Phone = phone;
         await db.SaveChangesAsync();
+
+        var changes = new List<string>();
+        if (emailChanged) changes.Add("correo");
+        if (phoneChanged) changes.Add("celular");
+        if (changes.Count > 0)
+            await this.AuditAsync(AuditCategories.Account, "Edición de perfil", $"Actualizó su {string.Join(" y ", changes)}.");
 
         return Ok(ToDto(user));
     }

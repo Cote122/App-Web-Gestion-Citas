@@ -1,0 +1,64 @@
+<section class="card">
+  <div class="head">
+    <div>
+      <h2>Auditoría</h2>
+      <p>Operaciones relevantes realizadas en la plataforma: quién, cuándo y qué hizo. Los registros no se pueden editar ni borrar.</p>
+    </div>
+  </div>
+
+  <!-- Filtros -->
+  <form class="filters" (ngSubmit)="load(1)">
+    <div class="form-field">
+      <label for="from">Desde</label>
+      <input id="from" type="date" name="from" [(ngModel)]="from">
+    </div>
+    <div class="form-field">
+      <label for="to">Hasta</label>
+      <input id="to" type="date" name="to" [(ngModel)]="to" [min]="from">
+    </div>
+    <div class="form-field">
+      <label for="category">Tipo de acción</label>
+      <select id="category" name="category" [(ngModel)]="category">
+        <option value="">Todas</option>
+        <option *ngFor="let item of categories" [value]="item">{{ item }}</option>
+      </select>
+    </div>
+    <div class="form-field search">
+      <label for="search">Buscar</label>
+      <input id="search" name="search" [(ngModel)]="search" maxlength="100" placeholder="Usuario, acción o detalle">
+    </div>
+    <div class="filter-buttons">
+      <button class="btn btn-secondary" type="button" (click)="clear()" [disabled]="loading">Limpiar</button>
+      <button class="btn btn-primary" type="submit" [disabled]="loading">{{ loading ? 'Buscando...' : 'Buscar' }}</button>
+    </div>
+  </form>
+
+  <p class="error feedback" *ngIf="error">{{ error }}</p>
+  <p class="count" *ngIf="!loading && !error">{{ total }} {{ total === 1 ? 'registro' : 'registros' }}</p>
+
+  <div class="table-wrap">
+    <table>
+      <colgroup>
+        <col style="width: 15%"><col style="width: 19%"><col style="width: 13%"><col style="width: 19%"><col style="width: 34%">
+      </colgroup>
+      <thead>
+        <tr><th>Fecha y hora</th><th>Usuario</th><th>Tipo</th><th>Acción</th><th>Detalle</th></tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let log of logs" [class.failure]="isFailure(log)">
+          <td data-label="Fecha y hora" class="when">{{ log.createdAt | date:'dd/MM/yyyy HH:mm:ss':'-0500' }}</td>
+          <td data-label="Usuario">
+            <span class="name">{{ log.userName || 'Sin sesión' }}</span>
+            <span class="sub">{{ log.userRole || '—' }}</span>
+          </td>
+          <td data-label="Tipo"><span class="chip" [ngClass]="tone(log.category)">{{ log.category }}</span></td>
+          <td data-label="Acción" class="action">{{ log.action }}</td>
+          <td data-label="Detalle" class="detail">{{ log.detail || '—' }}</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="empty" *ngIf="!loading && !logs.length">No hay registros con esos filtros.</div>
+    <div class="empty" *ngIf="loading">Cargando bitácora...</div>
+  </div>
+  <app-list-pager [page]="page" [total]="total" [pageSize]="pageSize" (pageChange)="load($event)"></app-list-pager>
+</section>

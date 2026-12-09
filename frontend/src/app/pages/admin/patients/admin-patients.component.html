@@ -1,0 +1,78 @@
+<section class="card">
+  <div class="head">
+    <div>
+      <h2>Pacientes</h2>
+      <p>Lista de pacientes registrados. El Excel trae solo datos de contacto, sin información clínica.</p>
+    </div>
+    <button class="btn export" type="button" (click)="confirmingExport = true" [disabled]="exporting || loading || !patients.length">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"></path><path d="M7 10l5 5 5-5"></path><path d="M5 21h14"></path></svg>
+      {{ exporting ? 'Generando...' : 'Exportar a Excel' }}
+    </button>
+  </div>
+
+  <!-- Filtros -->
+  <form class="filters" (ngSubmit)="load()">
+    <div class="form-field search">
+      <label for="search">Buscar</label>
+      <input id="search" name="search" [(ngModel)]="search" maxlength="100" placeholder="Nombre, DNI o correo">
+    </div>
+    <div class="form-field">
+      <label for="status">Estado</label>
+      <select id="status" name="status" [(ngModel)]="status">
+        <option value="">Todos</option>
+        <option value="active">Activos</option>
+        <option value="inactive">Inactivos</option>
+      </select>
+    </div>
+    <div class="form-field">
+      <label for="from">Registrado desde</label>
+      <input id="from" type="date" name="from" [(ngModel)]="from">
+    </div>
+    <div class="form-field">
+      <label for="to">Hasta</label>
+      <input id="to" type="date" name="to" [(ngModel)]="to" [min]="from">
+    </div>
+    <div class="filter-buttons">
+      <button class="btn btn-secondary" type="button" (click)="clear()" [disabled]="loading">Limpiar</button>
+      <button class="btn btn-primary" type="submit" [disabled]="loading">{{ loading ? 'Buscando...' : 'Buscar' }}</button>
+    </div>
+  </form>
+
+  <p class="error feedback" *ngIf="error">{{ error }}</p>
+  <p class="count" *ngIf="!loading">{{ patients.length }} {{ patients.length === 1 ? 'paciente' : 'pacientes' }}</p>
+
+  <div class="table-wrap">
+    <table>
+      <colgroup>
+        <col style="width: 12%"><col style="width: 25%"><col style="width: 24%"><col style="width: 12%"><col style="width: 11%"><col style="width: 8%"><col style="width: 8%">
+      </colgroup>
+      <thead>
+        <tr><th>DNI</th><th>Nombre completo</th><th>Correo</th><th>Celular</th><th>Registro</th><th class="center">Citas</th><th class="center">Estado</th></tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let item of pageRows" [class.inactive]="!item.isActive">
+          <td>{{ item.dni }}</td>
+          <td><span class="name">{{ item.fullName }}</span></td>
+          <td>{{ item.email }}</td>
+          <td>{{ item.phone || '—' }}</td>
+          <td>{{ item.createdAt | date:'dd/MM/yyyy' }}</td>
+          <td class="center">{{ item.appointmentCount }}</td>
+          <td class="center"><span class="badge" [ngClass]="item.isActive ? 'badge-green' : 'badge-gray'">{{ item.isActive ? 'Activo' : 'Inactivo' }}</span></td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="empty" *ngIf="!loading && !patients.length">No hay pacientes con esos filtros.</div>
+    <div class="empty" *ngIf="loading">Cargando pacientes...</div>
+  </div>
+  <app-list-pager [page]="page" [total]="patients.length" [pageSize]="pageSize" (pageChange)="page = $event"></app-list-pager>
+</section>
+
+<app-confirm-modal *ngIf="confirmingExport"
+  title="¿Exportar pacientes a Excel?"
+  message="Se descargará un archivo con {{ patients.length }} {{ patients.length === 1 ? 'paciente' : 'pacientes' }}, según los filtros aplicados. Solo incluye datos de contacto, sin información clínica."
+  confirmText="Exportar"
+  tone="success"
+  [busy]="exporting"
+  (confirmed)="export()"
+  (cancelled)="confirmingExport = false">
+</app-confirm-modal>

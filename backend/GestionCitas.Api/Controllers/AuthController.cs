@@ -14,11 +14,12 @@ public class AuthController(AuthService authService, DniLookupService dniLookup,
     // HU-45: cerrar sesión invalida los tokens ya emitidos para el usuario (todas sus pestañas).
     [Authorize]
     [HttpPost("logout")]
-    public IActionResult Logout()
+    public async Task<IActionResult> Logout()
     {
         if (Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
             sessions.RevokeAll(userId);
 
+        await this.AuditAsync(AuditCategories.Session, "Cierre de sesión", "Cerró su sesión.");
         return NoContent();
     }
 
@@ -44,7 +45,17 @@ public class AuthController(AuthService authService, DniLookupService dniLookup,
     public async Task<IActionResult> Login(LoginRequest request)
     {
         var response = await authService.LoginAsync(request);
-        return response is null ? Unauthorized(new { message = "Credenciales no válidas." }) : Ok(response);
+        if (response is null)
+        {
+            // HU-33: el intento fallido se registra con lo que se escribió como usuario (nunca la contraseña).
+            await this.AuditAsync(AuditCategories.Session, "Inicio de sesión fallido",
+                $"Usuario ingresado: {request.Identifier?.Trim()}");
+            return Unauthorized(new { message = "Credenciales no válidas." });
+        }
+
+        await this.AuditAsync(AuditCategories.Session, "Inicio de sesión", "Ingresó a la plataforma.",
+            new AuditActor(response.User.Id, response.User.FullName, response.User.Role));
+        return Ok(response);
     }
 
     [HttpPost("register")]
@@ -54,6 +65,8 @@ public class AuthController(AuthService authService, DniLookupService dniLookup,
         if (user is null)
             return Conflict(new { message = error });
 
+        await this.AuditAsync(AuditCategories.Account, "Registro de paciente", $"Creó su cuenta de paciente (DNI {user.Dni}).",
+            new AuditActor(user.Id, user.FullName, user.Role));
         return Created(string.Empty, new
         {
             message = "Cuenta creada correctamente. Ya puedes iniciar sesión.",

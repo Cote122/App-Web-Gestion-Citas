@@ -1,5 +1,6 @@
 using GestionCitas.Api.Data;
 using GestionCitas.Api.Dtos;
+using GestionCitas.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -54,8 +55,13 @@ public class AdminUsersController(AppDbContext db) : ControllerBase
         if (user is null)
             return NotFound(new { message = "Usuario no encontrado." });
 
+        var previousRole = user.Role;
         user.Role = RolePermissions.Keys.First(x => x.Equals(role, StringComparison.OrdinalIgnoreCase));
         await db.SaveChangesAsync();
+
+        if (previousRole != user.Role)
+            await this.AuditAsync(AuditCategories.Users, "Cambio de rol",
+                $"{user.FullName} (DNI {user.Dni}): {previousRole} → {user.Role}.");
 
         return Ok(new AdminUserDto(user.Id, user.Dni, user.Email, user.FullName, user.Role, user.IsActive));
     }

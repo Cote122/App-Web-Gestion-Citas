@@ -24,6 +24,7 @@ public class AdminAppointmentRequestsController(
         Guid id,
         [FromBody] ReviewAppointmentChangeRequest request)
     {
+        var summary = await DescribeAsync(id);
         var (success, error) = await service.ApproveAsync(
             CurrentUserId(),
             id,
@@ -31,7 +32,10 @@ public class AdminAppointmentRequestsController(
         );
 
         if (success)
+        {
+            await this.AuditAsync(AuditCategories.Requests, "Aprobación de solicitud", summary);
             return Ok(new { message = "Solicitud aprobada correctamente." });
+        }
 
         if (error == "Solicitud no encontrada.")
             return NotFound(new { message = error });
@@ -47,6 +51,7 @@ public class AdminAppointmentRequestsController(
         Guid id,
         [FromBody] ReviewAppointmentChangeRequest request)
     {
+        var summary = await DescribeAsync(id);
         var (success, error) = await service.RejectAsync(
             CurrentUserId(),
             id,
@@ -54,7 +59,11 @@ public class AdminAppointmentRequestsController(
         );
 
         if (success)
+        {
+            var comment = string.IsNullOrWhiteSpace(request.AdminComment) ? string.Empty : $" Comentario: {request.AdminComment.Trim()}";
+            await this.AuditAsync(AuditCategories.Requests, "Rechazo de solicitud", summary + comment);
             return Ok(new { message = "Solicitud rechazada correctamente." });
+        }
 
         if (error == "Solicitud no encontrada.")
             return NotFound(new { message = error });
@@ -63,6 +72,15 @@ public class AdminAppointmentRequestsController(
             return Forbid();
 
         return Conflict(new { message = error });
+    }
+
+    // HU-33: texto corto de la solicitud para la bitácora (se toma antes de aprobar o rechazar).
+    private async Task<string> DescribeAsync(Guid id)
+    {
+        var item = (await service.ListPendingAsync()).FirstOrDefault(x => x.Id == id);
+        return item is null
+            ? $"Solicitud {id}."
+            : $"Cita {item.AppointmentCode} ({item.Type}) · paciente {item.PatientName} · {item.ProfessionalName}.";
     }
 
     private Guid CurrentUserId()
