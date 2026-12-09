@@ -58,7 +58,7 @@ El tipo de cambio es configurable y se fija al momento de crear cada orden. Así
 En la aplicación REST Sandbox de PayPal registrar esta URL pública HTTPS:
 
 ```text
-https://TU_BACKEND_PUBLICO/api/paypal/webhook
+https://app-web-gestion-citas.runasp.net/api/paypal/webhook
 ```
 
 Suscribir estos eventos:
