@@ -1,0 +1,53 @@
+/* HU-29 y HU-30: complementa admin.css. Diseño elegido: anillos de progreso + mapa de calor. */
+.card { padding: 26px 30px; }
+.stats-head p b { color: var(--primary-dark); }
+/* Filtros compactos a la derecha del título */
+.stats-head { align-items: flex-end; flex-wrap: wrap; }
+.filters { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+.filters .form-field input { width: 150px; }
+.filters .form-field select { width: 190px; }
+.filters .form-field input, .filters .form-field select { min-height: 42px; }
+.filters .btn { min-height: 42px; padding: 9px 20px; }
+.loading { margin-top: 16px; }
+
+/* Anillos de progreso (HU-30) */
+.rings { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 22px; }
+.ring-card { display: flex; align-items: center; gap: 16px; padding: 18px 20px; border: 1px solid var(--line); border-radius: 16px; background: white; }
+.ring-card span { display: block; color: #3f566c; font-size: 13px; font-weight: 700; }
+.ring-card strong { display: block; margin-top: 2px; color: var(--primary-dark); font-size: 32px; line-height: 1.1; }
+.ring { --p: 0; --c: var(--primary); position: relative; flex: none; width: 88px; height: 88px; border-radius: 50%; display: grid; place-items: center;
+        background: conic-gradient(var(--c) calc(var(--p) * 1%), #edf2f7 0); }
+.ring::after { content: ""; position: absolute; inset: 11px; border-radius: 50%; background: white; }
+.ring b { position: relative; z-index: 1; color: var(--primary-dark); font-size: 18px; }
+.ring-card.blue .ring { --c: #3b82d6; }
+.ring-card.green .ring { --c: #2ea75b; }
+.ring-card.red .ring { --c: #d9534f; }
+.ring-card.orange .ring { --c: #e08a1e; }
+
+.empty-box { margin-top: 16px; padding: 34px 20px; text-align: center; color: #4d6074; font-weight: 600; border: 1px dashed var(--line); border-radius: 12px; background: #fbfcfd; }
+
+/* Mapa de calor por especialidad (HU-29) */
+.table-title { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-top: 28px; }
+.table-title h3 { margin: 0; color: var(--primary-dark); font-size: 18px; }
+.table-title span { color: #4d6074; font-size: 13px; font-weight: 600; }
+table { min-width: 760px; }
+th .dot { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 3px; vertical-align: 1px; }
+th .dot.blue { background: #3b82d6; }
+th .dot.green { background: #2ea75b; }
+th .dot.red { background: #d9534f; }
+th .dot.orange { background: #e08a1e; }
+td.heat { font-weight: 700; color: var(--primary-dark); border-left: 2px solid white; }
+td.heat.strong { color: white; }
+td { padding-top: 13px; padding-bottom: 13px; }
+tr.zero td { color: #6f7f8f; }
+tbody tr:hover td.heat { filter: brightness(.97); }
+
+@media (max-width: 1150px) {
+  .rings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 620px) {
+  .card { padding: 20px 18px; }
+  .rings { grid-template-columns: 1fr; }
+  .filters, .filters .form-field { width: 100%; }
+  .filters .form-field input, .filters .form-field select { width: 100%; }
+}
