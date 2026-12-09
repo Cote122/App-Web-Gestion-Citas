@@ -12,6 +12,7 @@ import { AdminSpecialtiesComponent } from './pages/admin/specialties/admin-speci
 import { AdminProfessionalsComponent } from './pages/admin/professionals/admin-professionals.component';
 import { AdminSchedulesComponent } from './pages/admin/schedules/admin-schedules.component';
 import { AdminUsersComponent } from './pages/admin/users/admin-users.component';
+import { AdminAuditComponent } from './pages/admin/audit/admin-audit.component';
 import { AgendaComponent } from './pages/agenda/agenda.component';
 import { ProfessionalAbsencesComponent } from './pages/professional/absences/professional-absences.component';
 import { ResultsComponent } from './pages/results/results.component';
@@ -43,6 +44,7 @@ export const routes: Routes = [
       { path: 'admin/specialties', component: AdminSpecialtiesComponent, canActivate: [adminGuard] },
       { path: 'admin/professionals', component: AdminProfessionalsComponent, canActivate: [adminGuard] },
       { path: 'admin/schedules', component: AdminSchedulesComponent, canActivate: [adminGuard] },
+      { path: 'admin/audit', component: AdminAuditComponent, canActivate: [adminGuard] },
       { path: 'agenda', component: AgendaComponent, canActivate: [professionalGuard] },
       { path: 'agenda/atencion/:appointmentId', component: MedicalAttentionComponent, canActivate: [professionalGuard] },
       { path: 'professional/absences', component: ProfessionalAbsencesComponent, canActivate: [professionalGuard] },
