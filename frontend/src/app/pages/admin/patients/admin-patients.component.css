@@ -1,0 +1,21 @@
+/* HU-31: complementa admin.css. */
+.card { padding: 26px 30px; }
+.export { display: inline-flex; align-items: center; gap: 8px; background: #1e8a4c; border-color: #1e8a4c; color: white; }
+.export:hover:not(:disabled) { background: #177348; border-color: #177348; }
+
+.filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-top: 20px; }
+.filters .form-field input, .filters .form-field select { min-height: 42px; }
+.filters .search { flex: 1; min-width: 220px; }
+.filters .search input { width: 100%; }
+.filters input[type="date"] { width: 160px; }
+.filters select { width: 150px; }
+.filter-buttons { display: flex; gap: 8px; }
+.filter-buttons .btn { min-height: 42px; }
+
+.count { margin: 18px 0 0; color: #4d6074; font-weight: 600; font-size: 14px; }
+td { padding-top: 12px; padding-bottom: 12px; }
+
+@media (max-width: 620px) {
+  .card { padding: 20px 18px; }
+  .filters .form-field, .filters input[type="date"], .filters select { width: 100%; }
+}
