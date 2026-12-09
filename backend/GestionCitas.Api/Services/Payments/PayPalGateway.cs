@@ -230,7 +230,10 @@ public class PayPalGateway(
                 ?? order.Links?.FirstOrDefault(x => string.Equals(x.Rel, "approve", StringComparison.OrdinalIgnoreCase))?.Href,
             capture?.Id,
             amount,
-            capture?.Amount?.CurrencyCode);
+            capture?.Amount?.CurrencyCode,
+            order.PaymentSource?.Card.HasValue == true
+                ? "Tarjeta"
+                : order.PaymentSource?.PayPal.HasValue == true ? "PayPal" : null);
     }
 
     private PayPalGatewayException BuildException(
@@ -276,6 +279,15 @@ public class PayPalGateway(
         public List<PurchaseUnit>? PurchaseUnits { get; set; }
 
         public List<Link>? Links { get; set; }
+
+        [JsonPropertyName("payment_source")]
+        public PaymentSource? PaymentSource { get; set; }
+    }
+
+    private sealed class PaymentSource
+    {
+        public JsonElement? Card { get; set; }
+        public JsonElement? PayPal { get; set; }
     }
 
     private sealed class PurchaseUnit

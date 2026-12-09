@@ -408,7 +408,7 @@ export class AppointmentsComponent implements OnInit {
     this.paypalError = '';
     try {
       if (!this.activeCardOrderId) {
-        this.activeCardOrderId = await this.createSdkOrder(appointment.id);
+        this.activeCardOrderId = await this.createSdkOrder(appointment.id, 'Tarjeta');
       }
 
       const options = this.cardPostalCode.trim()
@@ -495,7 +495,7 @@ export class AppointmentsComponent implements OnInit {
         this.paypalError = '';
       });
       try {
-        const orderPromise = this.createSdkOrder(appointment.id)
+        const orderPromise = this.createSdkOrder(appointment.id, 'PayPal')
           .then(orderId => ({ orderId }));
         await this.paypalCheckoutSession.start(
           { presentationMode: 'auto' },
@@ -537,8 +537,8 @@ export class AppointmentsComponent implements OnInit {
     }
   }
 
-  private async createSdkOrder(appointmentId: string): Promise<string> {
-    const order = await firstValueFrom(this.api.createPatientPayPalOrder(appointmentId));
+  private async createSdkOrder(appointmentId: string, channel: 'PayPal' | 'Tarjeta'): Promise<string> {
+    const order = await firstValueFrom(this.api.createPatientPayPalOrder(appointmentId, channel));
     return order.orderId;
   }
 

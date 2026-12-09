@@ -173,11 +173,13 @@ export type AttendanceStatus = 'Pendiente' | 'Confirmada' | 'NoAsistira';
 
 export type PaymentStatus = 'Pendiente' | 'EnProceso' | 'Pagado' | 'Fallido';
 export type PaymentMethod = 'Pendiente' | 'PayPal' | 'Efectivo';
+export type PaymentChannel = 'Pendiente' | 'PayPal' | 'Tarjeta' | 'Efectivo';
 
 export interface PaymentSummary {
   id: string;
   status: PaymentStatus;
   method: PaymentMethod;
+  channel: PaymentChannel;
   amount: number;
   currency: string;
   payPalAmount: number;
@@ -231,11 +233,56 @@ export interface CashierPayment {
   exchangeRate: number;
   status: PaymentStatus;
   method: PaymentMethod;
+  channel: PaymentChannel;
   providerOrderId?: string | null;
   approvalUrl?: string | null;
   receiptNumber?: string | null;
   failureReason?: string | null;
   paidAt?: string | null;
+}
+
+export interface CashierDailySummary {
+  date: string;
+  currency: string;
+  paymentsCount: number;
+  clinicTotal: number;
+  cashTotal: number;
+  ownCashTotal: number;
+  payPalTotal: number;
+  cardTotal: number;
+}
+
+export interface PaymentChannelSummary {
+  channel: PaymentChannel;
+  paymentsCount: number;
+  total: number;
+}
+
+export interface DailyRevenue {
+  date: string;
+  paymentsCount: number;
+  total: number;
+  cashTotal: number;
+  payPalTotal: number;
+  cardTotal: number;
+}
+
+export interface CashierRevenue {
+  cashierId: string;
+  cashier: string;
+  paymentsCount: number;
+  cashTotal: number;
+}
+
+export interface AdminPaymentReport {
+  from: string;
+  to: string;
+  currency: string;
+  paymentsCount: number;
+  total: number;
+  byChannel: PaymentChannelSummary[];
+  byDay: DailyRevenue[];
+  cashByCashier: CashierRevenue[];
 }
 
 export interface Appointment {

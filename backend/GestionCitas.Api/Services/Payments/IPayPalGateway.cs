@@ -43,7 +43,8 @@ public record PayPalOrderResult(
     string? ApprovalUrl,
     string? CaptureId,
     decimal? CapturedAmount,
-    string? CapturedCurrency);
+    string? CapturedCurrency,
+    string? FundingSource = null);
 
 public class PayPalGatewayException(string message, string? debugId = null, Exception? inner = null)
     : Exception(message, inner)

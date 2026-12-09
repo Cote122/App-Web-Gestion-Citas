@@ -1,9 +1,9 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { finalize } from 'rxjs';
+import { finalize, forkJoin } from 'rxjs';
 import { ApiService } from '../../../core/api.service';
-import { CashierPayment, PayPalLink } from '../../../models/models';
+import { CashierDailySummary, CashierPayment, PayPalLink } from '../../../models/models';
 import { AlertModalComponent } from '../../../shared/alert-modal/alert-modal.component';
 
 @Component({
@@ -16,6 +16,7 @@ import { AlertModalComponent } from '../../../shared/alert-modal/alert-modal.com
 export class CashierPaymentsComponent implements OnInit {
   readonly pageSize = 8;
   items: CashierPayment[] = [];
+  summary?: CashierDailySummary;
   loading = false;
   processingId = '';
   search = '';
@@ -35,11 +36,15 @@ export class CashierPaymentsComponent implements OnInit {
 
   load(): void {
     this.loading = true;
-    this.api.cashierPayments(this.search, this.status)
+    forkJoin({
+      items: this.api.cashierPayments(this.search, this.status),
+      summary: this.api.cashierDailySummary()
+    })
       .pipe(finalize(() => this.loading = false))
       .subscribe({
-        next: items => {
-          this.items = items;
+        next: result => {
+          this.items = result.items;
+          this.summary = result.summary;
           this.page = Math.min(this.page, this.pages);
         },
         error: error => this.showAlert('No se pudieron cargar los pagos', error?.error?.message ?? 'Intenta nuevamente.')
@@ -135,6 +140,15 @@ export class CashierPaymentsComponent implements OnInit {
       case 'Fallido': return 'failed';
       case 'EnProceso': return 'processing';
       default: return 'pending';
+    }
+  }
+
+  channelLabel(item: CashierPayment): string {
+    switch (item.channel) {
+      case 'Tarjeta': return 'Tarjeta vía PayPal';
+      case 'PayPal': return 'Cuenta PayPal';
+      case 'Efectivo': return 'Efectivo';
+      default: return 'Por definir';
     }
   }
 

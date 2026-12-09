@@ -17,6 +17,7 @@ public class Payment
 
     public PaymentStatus Status { get; set; } = PaymentStatus.Pendiente;
     public PaymentMethod Method { get; set; } = PaymentMethod.Pendiente;
+    public PaymentChannel Channel { get; set; } = PaymentChannel.Pendiente;
 
     [MaxLength(40)]
     public string? ReceiptNumber { get; set; }
@@ -63,6 +64,7 @@ public class PaymentAttempt
     public string? CaptureId { get; set; }
 
     public PaymentAttemptStatus Status { get; set; } = PaymentAttemptStatus.Creado;
+    public PaymentChannel Channel { get; set; } = PaymentChannel.PayPal;
 
     [MaxLength(500)]
     public string? FailureReason { get; set; }

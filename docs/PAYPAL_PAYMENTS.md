@@ -67,7 +67,8 @@ Suscribir estos eventos:
 - `PAYMENT.CAPTURE.COMPLETED`
 - `PAYMENT.CAPTURE.PENDING`
 - `PAYMENT.CAPTURE.DENIED`
-- `CHECKOUT.PAYMENT-APPROVAL.REVERSED`
+
+`CHECKOUT.PAYMENT-APPROVAL.REVERSED` es opcional: el backend sabe procesarlo, pero no todas las aplicaciones Sandbox lo muestran en el selector. Los cuatro eventos anteriores son suficientes para la demostración.
 
 Copiar el **Webhook ID** generado por PayPal. No es el `ClientId`. El backend verifica cada firma mediante la API oficial de PayPal antes de procesar el evento. Los eventos duplicados son seguros: si el pago ya está confirmado, no se vuelve a cobrar ni se genera otro comprobante.
 
@@ -91,7 +92,14 @@ Los dos guiones bajos representan los `:` de la configuración de ASP.NET Core. 
 
 ## Base de datos
 
-Antes de publicar el backend sobre una base existente, ejecutar `database/15_pagos_paypal_caja.sql`. El script crea `Payments` y `PaymentAttempts` y agrega pagos pendientes para confirmaciones de asistencia ya registradas.
+Antes de publicar el backend sobre una base existente, ejecutar `database/15_pagos_paypal_caja.sql`. El script crea o actualiza `Payments` y `PaymentAttempts`, conserva la información existente y agrega el canal `PayPal`, `Tarjeta` o `Efectivo` necesario para los reportes.
+
+## Cuadre de Caja y reportes
+
+- **Caja** visualiza el total acreditado del día, efectivo total, efectivo registrado por su propio usuario, pagos con cuenta PayPal y pagos con tarjeta vía PayPal.
+- **Administrador** dispone de reportes de hoy, semana, mes, año y rango personalizado, con detalle diario y cuadre de efectivo por usuario de Caja.
+- Los importes del reporte se expresan en la moneda local de la cita (`PEN`). El cargo equivalente enviado a PayPal continúa guardándose en `USD` dentro de cada intento.
+- El canal se toma de la opción elegida en el popup y, cuando PayPal devuelve `payment_source`, el backend usa esa información como confirmación del medio real.
 
 ## Prueba Sandbox
 

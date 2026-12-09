@@ -128,6 +128,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(x => x.Amount).HasPrecision(10, 2);
             entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
             entity.Property(x => x.Method).HasConversion<string>().HasMaxLength(20);
+            entity.Property(x => x.Channel).HasConversion<string>().HasMaxLength(20);
             entity.HasIndex(x => x.AppointmentId).IsUnique();
             entity.HasIndex(x => x.ReceiptNumber).IsUnique().HasFilter("[ReceiptNumber] IS NOT NULL");
             entity.HasOne(x => x.Appointment).WithOne(x => x.Payment)
@@ -141,6 +142,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(x => x.ChargedAmount).HasPrecision(10, 2);
             entity.Property(x => x.ExchangeRate).HasPrecision(12, 6);
             entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            entity.Property(x => x.Channel).HasConversion<string>().HasMaxLength(20);
             entity.HasIndex(x => x.ProviderOrderId).IsUnique();
             entity.HasIndex(x => new { x.PaymentId, x.AttemptNumber }).IsUnique();
             entity.HasOne(x => x.Payment).WithMany(x => x.Attempts)

@@ -23,6 +23,7 @@ import { ProfessionalChangeRequestsComponent } from './pages/professional/change
 import { MedicalAttentionComponent } from './pages/agenda/medical-attention.component';
 import { CashierPaymentsComponent } from './pages/cashier/payments/cashier-payments.component';
 import { PayPalReturnComponent } from './pages/payments/paypal-return.component';
+import { PaymentReportsComponent } from './pages/admin/payment-reports/payment-reports.component';
 
 export const routes: Routes = [
   { path: 'login', component: LoginComponent, canActivate: [guestGuard] },
@@ -46,6 +47,7 @@ export const routes: Routes = [
       { path: 'admin/specialties', component: AdminSpecialtiesComponent, canActivate: [adminGuard] },
       { path: 'admin/professionals', component: AdminProfessionalsComponent, canActivate: [adminGuard] },
       { path: 'admin/schedules', component: AdminSchedulesComponent, canActivate: [adminGuard] },
+      { path: 'admin/payment-reports', component: PaymentReportsComponent, canActivate: [adminGuard] },
       { path: 'agenda', component: AgendaComponent, canActivate: [professionalGuard] },
       { path: 'agenda/atencion/:appointmentId', component: MedicalAttentionComponent, canActivate: [professionalGuard] },
       { path: 'professional/absences', component: ProfessionalAbsencesComponent, canActivate: [professionalGuard] },

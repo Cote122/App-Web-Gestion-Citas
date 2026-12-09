@@ -9,7 +9,9 @@ namespace GestionCitas.Api.Controllers;
 [ApiController]
 [Route("api/cashier/payments")]
 [Authorize(Roles = "Caja")]
-public class CashierPaymentsController(PaymentService payments) : ControllerBase
+public class CashierPaymentsController(
+    PaymentService payments,
+    PaymentReportService reports) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> GetPayments(
@@ -17,6 +19,11 @@ public class CashierPaymentsController(PaymentService payments) : ControllerBase
         [FromQuery] string? status,
         CancellationToken cancellationToken) =>
         Ok(await payments.CashierPaymentsAsync(search, status, cancellationToken));
+
+    [HttpGet("daily-summary")]
+    public async Task<IActionResult> DailySummary(CancellationToken cancellationToken) =>
+        Ok(await reports.CashierDailyAsync(
+            CurrentUserId(), PaymentReportService.Today, cancellationToken));
 
     [HttpPost("{id:guid}/paypal-link")]
     public async Task<IActionResult> CreatePayPalLink(Guid id, CancellationToken cancellationToken)

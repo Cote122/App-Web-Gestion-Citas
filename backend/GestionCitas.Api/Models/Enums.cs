@@ -51,6 +51,14 @@ public enum PaymentMethod
     Efectivo
 }
 
+public enum PaymentChannel
+{
+    Pendiente,
+    PayPal,
+    Tarjeta,
+    Efectivo
+}
+
 public enum PaymentAttemptStatus
 {
     Creado,

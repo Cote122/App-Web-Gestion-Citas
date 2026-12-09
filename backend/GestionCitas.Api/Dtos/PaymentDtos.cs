@@ -4,6 +4,7 @@ public record PaymentSummaryDto(
     Guid Id,
     string Status,
     string Method,
+    string Channel,
     decimal Amount,
     string Currency,
     decimal PayPalAmount,
@@ -32,6 +33,7 @@ public record CashierPaymentDto(
     decimal ExchangeRate,
     string Status,
     string Method,
+    string Channel,
     string? ProviderOrderId,
     string? ApprovalUrl,
     string? ReceiptNumber,
@@ -58,5 +60,7 @@ public record PayPalCheckoutConfigurationDto(
     string Currency,
     decimal ExchangeRate,
     bool IsSandbox);
+
+public record CreatePayPalOrderRequest(string? Channel);
 
 public record RegisterCashPaymentRequest(string? Notes);

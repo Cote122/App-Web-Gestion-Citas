@@ -1,0 +1,69 @@
+<section class="card payment-report">
+  <div class="head">
+    <div>
+      <h2>Reporte de ingresos</h2>
+      <p>Consulta los pagos acreditados y su distribución por medio de cobro.</p>
+    </div>
+    <button class="btn btn-secondary" type="button" (click)="load()" [disabled]="loading">Actualizar</button>
+  </div>
+
+  <div class="periods" aria-label="Período del reporte">
+    <button type="button" [class.active]="period === 'day'" (click)="selectPeriod('day')">Hoy</button>
+    <button type="button" [class.active]="period === 'week'" (click)="selectPeriod('week')">Esta semana</button>
+    <button type="button" [class.active]="period === 'month'" (click)="selectPeriod('month')">Este mes</button>
+    <button type="button" [class.active]="period === 'year'" (click)="selectPeriod('year')">Este año</button>
+    <button type="button" [class.active]="period === 'custom'" (click)="period = 'custom'">Personalizado</button>
+  </div>
+
+  <form class="date-filter" *ngIf="period === 'custom'" (ngSubmit)="load()">
+    <label>Desde<input type="date" name="from" [(ngModel)]="from"></label>
+    <label>Hasta<input type="date" name="to" [(ngModel)]="to"></label>
+    <button class="btn btn-primary" type="submit" [disabled]="loading">Generar reporte</button>
+  </form>
+
+  <p class="muted" *ngIf="loading">Calculando ingresos...</p>
+
+  <ng-container *ngIf="report as data">
+    <p class="range">Período: <b>{{ formatDate(data.from) }}</b> al <b>{{ formatDate(data.to) }}</b></p>
+
+    <section class="totals">
+      <article><small>Ingreso total</small><b>{{ data.currency }} {{ data.total | number:'1.2-2' }}</b><span>{{ data.paymentsCount }} pago(s)</span></article>
+      <article class="cash"><small>Efectivo</small><b>{{ data.currency }} {{ channelTotal('Efectivo') | number:'1.2-2' }}</b><span>{{ channelCount('Efectivo') }} operación(es)</span></article>
+      <article class="paypal"><small>Cuenta PayPal</small><b>{{ data.currency }} {{ channelTotal('PayPal') | number:'1.2-2' }}</b><span>{{ channelCount('PayPal') }} operación(es)</span></article>
+      <article class="card-total"><small>Tarjeta vía PayPal</small><b>{{ data.currency }} {{ channelTotal('Tarjeta') | number:'1.2-2' }}</b><span>{{ channelCount('Tarjeta') }} operación(es)</span></article>
+    </section>
+
+    <section class="report-grid">
+      <div>
+        <h3>Ingresos por día</h3>
+        <div class="table-wrap" *ngIf="data.byDay.length; else noDaily">
+          <table>
+            <thead><tr><th>Fecha</th><th>Pagos</th><th>Efectivo</th><th>PayPal</th><th>Tarjeta</th><th>Total</th></tr></thead>
+            <tbody>
+              <tr *ngFor="let row of data.byDay">
+                <td>{{ formatDate(row.date) }}</td><td>{{ row.paymentsCount }}</td>
+                <td>{{ row.cashTotal | number:'1.2-2' }}</td><td>{{ row.payPalTotal | number:'1.2-2' }}</td>
+                <td>{{ row.cardTotal | number:'1.2-2' }}</td><td><b>{{ row.total | number:'1.2-2' }}</b></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <ng-template #noDaily><p class="empty">No hay pagos acreditados en este período.</p></ng-template>
+      </div>
+
+      <div>
+        <h3>Cuadre de efectivo por Caja</h3>
+        <div class="table-wrap" *ngIf="data.cashByCashier.length; else noCash">
+          <table>
+            <thead><tr><th>Usuario de Caja</th><th>Operaciones</th><th>Total efectivo</th></tr></thead>
+            <tbody><tr *ngFor="let row of data.cashByCashier"><td>{{ row.cashier }}</td><td>{{ row.paymentsCount }}</td><td><b>{{ data.currency }} {{ row.cashTotal | number:'1.2-2' }}</b></td></tr></tbody>
+          </table>
+        </div>
+        <ng-template #noCash><p class="empty">No se registraron pagos en efectivo.</p></ng-template>
+      </div>
+    </section>
+  </ng-container>
+</section>
+
+<app-alert-modal *ngIf="alertMessage" title="No se pudo generar el reporte" [message]="alertMessage"
+  buttonText="Aceptar" (closed)="alertMessage = ''"></app-alert-modal>

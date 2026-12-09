@@ -18,6 +18,7 @@ BEGIN TRY
             Currency NVARCHAR(3) NOT NULL CONSTRAINT DF_Payments_Currency DEFAULT N'PEN',
             Status NVARCHAR(20) NOT NULL CONSTRAINT DF_Payments_Status DEFAULT N'Pendiente',
             Method NVARCHAR(20) NOT NULL CONSTRAINT DF_Payments_Method DEFAULT N'Pendiente',
+            Channel NVARCHAR(20) NOT NULL CONSTRAINT DF_Payments_Channel DEFAULT N'Pendiente',
             ReceiptNumber NVARCHAR(40) NULL,
             FailureReason NVARCHAR(500) NULL,
             Notes NVARCHAR(500) NULL,
@@ -34,6 +35,7 @@ BEGIN TRY
             CONSTRAINT CK_Payments_Currency CHECK (LEN(Currency) = 3),
             CONSTRAINT CK_Payments_Status CHECK (Status IN (N'Pendiente', N'EnProceso', N'Pagado', N'Fallido')),
             CONSTRAINT CK_Payments_Method CHECK (Method IN (N'Pendiente', N'PayPal', N'Efectivo')),
+            CONSTRAINT CK_Payments_Channel CHECK (Channel IN (N'Pendiente', N'PayPal', N'Tarjeta', N'Efectivo')),
             CONSTRAINT CK_Payments_PaidData CHECK
             (
                 (Status = N'Pagado' AND Method <> N'Pendiente' AND PaidAt IS NOT NULL AND ReceiptNumber IS NOT NULL)
@@ -60,6 +62,27 @@ BEGIN TRY
 
     IF COL_LENGTH(N'dbo.Payments', N'PaidAt') IS NULL
         ALTER TABLE dbo.Payments ADD PaidAt DATETIMEOFFSET NULL;
+
+    IF COL_LENGTH(N'dbo.Payments', N'Channel') IS NULL
+        EXEC(N'ALTER TABLE dbo.Payments ADD Channel NVARCHAR(20) NOT NULL
+               CONSTRAINT DF_Payments_Channel DEFAULT N''Pendiente'';');
+
+    EXEC(N'UPDATE dbo.Payments
+           SET Channel = CASE Method
+               WHEN N''Efectivo'' THEN N''Efectivo''
+               WHEN N''PayPal'' THEN N''PayPal''
+               ELSE N''Pendiente''
+           END
+           WHERE Channel = N''Pendiente'';');
+
+    IF NOT EXISTS
+    (
+        SELECT 1 FROM sys.check_constraints
+        WHERE parent_object_id = OBJECT_ID(N'dbo.Payments')
+          AND name = N'CK_Payments_Channel'
+    )
+        EXEC(N'ALTER TABLE dbo.Payments WITH CHECK ADD CONSTRAINT CK_Payments_Channel
+               CHECK (Channel IN (N''Pendiente'', N''PayPal'', N''Tarjeta'', N''Efectivo''));');
 
     /* Algunas instalaciones anteriores guardaban PatientId directamente en
        Payments como obligatorio. El modelo actual lo obtiene desde la cita;
@@ -103,6 +126,7 @@ BEGIN TRY
             ExchangeRate DECIMAL(12,6) NOT NULL,
             CaptureId NVARCHAR(64) NULL,
             Status NVARCHAR(20) NOT NULL CONSTRAINT DF_PaymentAttempts_Status DEFAULT N'Creado',
+            Channel NVARCHAR(20) NOT NULL CONSTRAINT DF_PaymentAttempts_Channel DEFAULT N'PayPal',
             FailureReason NVARCHAR(500) NULL,
             CreatedAt DATETIMEOFFSET NOT NULL CONSTRAINT DF_PaymentAttempts_CreatedAt
                 DEFAULT SWITCHOFFSET(SYSDATETIMEOFFSET(), '-05:00'),
@@ -114,7 +138,8 @@ BEGIN TRY
             CONSTRAINT CK_PaymentAttempts_ChargedCurrency CHECK (LEN(ChargedCurrency) = 3),
             CONSTRAINT CK_PaymentAttempts_ExchangeRate CHECK (ExchangeRate > 0),
             CONSTRAINT CK_PaymentAttempts_Status CHECK
-                (Status IN (N'Creado', N'Capturado', N'Fallido', N'Cancelado', N'Reemplazado'))
+                (Status IN (N'Creado', N'Capturado', N'Fallido', N'Cancelado', N'Reemplazado')),
+            CONSTRAINT CK_PaymentAttempts_Channel CHECK (Channel IN (N'PayPal', N'Tarjeta'))
         );
     END;
 
@@ -129,6 +154,19 @@ BEGIN TRY
     IF COL_LENGTH(N'dbo.PaymentAttempts', N'ExchangeRate') IS NULL
         ALTER TABLE dbo.PaymentAttempts ADD ExchangeRate DECIMAL(12,6) NOT NULL
             CONSTRAINT DF_PaymentAttempts_ExchangeRate DEFAULT 1;
+
+    IF COL_LENGTH(N'dbo.PaymentAttempts', N'Channel') IS NULL
+        EXEC(N'ALTER TABLE dbo.PaymentAttempts ADD Channel NVARCHAR(20) NOT NULL
+               CONSTRAINT DF_PaymentAttempts_Channel DEFAULT N''PayPal'';');
+
+    IF NOT EXISTS
+    (
+        SELECT 1 FROM sys.check_constraints
+        WHERE parent_object_id = OBJECT_ID(N'dbo.PaymentAttempts')
+          AND name = N'CK_PaymentAttempts_Channel'
+    )
+        EXEC(N'ALTER TABLE dbo.PaymentAttempts WITH CHECK ADD CONSTRAINT CK_PaymentAttempts_Channel
+               CHECK (Channel IN (N''PayPal'', N''Tarjeta''));');
 
     /* Corrige pagos pendientes creados por una versión anterior, siempre que
        todavía no tengan una orden enviada a PayPal. */
@@ -167,10 +205,10 @@ BEGIN TRY
 
     INSERT INTO dbo.Payments
     (
-        Id, AppointmentId, Amount, Currency, Status, Method, CreatedAt
+        Id, AppointmentId, Amount, Currency, Status, Method, Channel, CreatedAt
     )
     SELECT
-        NEWID(), a.Id, s.Price, N'PEN', N'Pendiente', N'Pendiente',
+        NEWID(), a.Id, s.Price, N'PEN', N'Pendiente', N'Pendiente', N'Pendiente',
         SWITCHOFFSET(SYSDATETIMEOFFSET(), '-05:00')
     FROM dbo.Appointments a
     INNER JOIN dbo.AvailabilitySlots av ON av.Id = a.SlotId

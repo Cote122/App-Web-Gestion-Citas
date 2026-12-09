@@ -67,6 +67,7 @@ public class PaymentService(
     public async Task<(PayPalOrderDto? Order, string? Error)> CreatePatientPayPalOrderAsync(
         Guid patientId,
         Guid appointmentId,
+        PaymentChannel channel,
         CancellationToken cancellationToken = default)
     {
         var appointment = await PatientAppointmentQuery(patientId, appointmentId)
@@ -76,7 +77,10 @@ public class PaymentService(
             return (null, "Primero indica que asistirás para habilitar el pago.");
 
         var payment = appointment.Payment;
-        var (attempt, error) = await CreatePayPalOrderAsync(payment, false, cancellationToken);
+        if (channel is not PaymentChannel.PayPal and not PaymentChannel.Tarjeta)
+            return (null, "Selecciona PayPal o tarjeta como medio de pago.");
+
+        var (attempt, error) = await CreatePayPalOrderAsync(payment, false, channel, cancellationToken);
         return attempt is null
             ? (null, error)
             : (new PayPalOrderDto(
@@ -134,6 +138,7 @@ public class PaymentService(
             return (null, validationError);
         }
 
+        ApplyFundingSource(attempt, result.FundingSource);
         MarkPaid(attempt.Payment, attempt, result.CaptureId!, PaymentMethod.PayPal, null);
         await db.SaveChangesAsync(cancellationToken);
         return (ToSummary(attempt.Payment, settings), null);
@@ -288,6 +293,7 @@ public class PaymentService(
             return;
         }
 
+        ApplyFundingSource(attempt, result.FundingSource);
         MarkPaid(attempt.Payment, attempt, result.CaptureId!, PaymentMethod.PayPal, null);
         await db.SaveChangesAsync(cancellationToken);
     }
@@ -432,6 +438,7 @@ public class PaymentService(
                 return (ToCashierDto(payment), validationError);
             }
 
+            ApplyFundingSource(attempt, result.FundingSource);
             MarkPaid(payment, attempt, result.CaptureId!, PaymentMethod.PayPal, null);
         }
         else if (string.Equals(result.Status, "VOIDED", StringComparison.OrdinalIgnoreCase))
@@ -458,7 +465,8 @@ public class PaymentService(
         Payment payment,
         CancellationToken cancellationToken)
     {
-        var (attempt, error) = await CreatePayPalOrderAsync(payment, true, cancellationToken);
+        var (attempt, error) = await CreatePayPalOrderAsync(
+            payment, true, PaymentChannel.PayPal, cancellationToken);
         return attempt is null
             ? (null, error)
             : (new PayPalLinkDto(
@@ -473,6 +481,7 @@ public class PaymentService(
     private async Task<(PaymentAttempt? Attempt, string? Error)> CreatePayPalOrderAsync(
         Payment payment,
         bool redirectFlow,
+        PaymentChannel channel,
         CancellationToken cancellationToken)
     {
         if (!CanPay(payment)) return (null, "Esta cita no admite un pago en este momento.");
@@ -548,12 +557,14 @@ public class PaymentService(
             ChargedCurrency = chargedCurrency,
             ExchangeRate = exchangeRate,
             Status = PaymentAttemptStatus.Creado,
+            Channel = channel,
             CreatedAt = now
         };
         payment.Attempts.Add(attempt);
         db.PaymentAttempts.Add(attempt);
         payment.Status = PaymentStatus.EnProceso;
         payment.Method = PaymentMethod.PayPal;
+        payment.Channel = channel;
         payment.FailureReason = null;
         payment.UpdatedAt = now;
         await db.SaveChangesAsync(cancellationToken);
@@ -616,6 +627,9 @@ public class PaymentService(
 
         payment.Status = PaymentStatus.Pagado;
         payment.Method = method;
+        payment.Channel = method == PaymentMethod.Efectivo
+            ? PaymentChannel.Efectivo
+            : attempt?.Channel ?? PaymentChannel.PayPal;
         payment.RegisteredByCashierId = cashierId;
         payment.PaidAt = now;
         payment.UpdatedAt = now;
@@ -636,6 +650,15 @@ public class PaymentService(
                 PreviousSlotId = appointment.SlotId,
                 Details = $"La asistencia a la cita {appointment.Code} se confirmó al acreditarse el pago."
             });
+        }
+    }
+
+    private static void ApplyFundingSource(PaymentAttempt attempt, string? fundingSource)
+    {
+        if (Enum.TryParse<PaymentChannel>(fundingSource, true, out var channel) &&
+            channel is PaymentChannel.PayPal or PaymentChannel.Tarjeta)
+        {
+            attempt.Channel = channel;
         }
     }
 
@@ -727,6 +750,7 @@ public class PaymentService(
             payment.Id,
             payment.Status.ToString(),
             payment.Method.ToString(),
+            payment.Channel.ToString(),
             payment.Amount,
             payment.Currency,
             quote.Item1,
@@ -765,6 +789,7 @@ public class PaymentService(
             quote.Item3,
             payment.Status.ToString(),
             payment.Method.ToString(),
+            payment.Channel.ToString(),
             latest?.ProviderOrderId,
             latest?.Status == PaymentAttemptStatus.Creado && !string.IsNullOrWhiteSpace(latest.ApprovalUrl)
                 ? latest.ApprovalUrl

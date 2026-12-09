@@ -84,6 +84,7 @@ public class PaymentsTests
         Assert.Null(capture.Error);
         Assert.Equal("Pagado", capture.Payment?.Status);
         Assert.Equal("PayPal", capture.Payment?.Method);
+        Assert.Equal("PayPal", capture.Payment?.Channel);
         Assert.StartsWith("PAG-", capture.Payment?.ReceiptNumber);
         Assert.Equal(PaymentAttemptStatus.Capturado, (await db.PaymentAttempts.SingleAsync()).Status);
         Assert.Equal(AttendanceConfirmationStatus.Confirmada, appointment.AttendanceStatus);
@@ -102,7 +103,8 @@ public class PaymentsTests
         await db.SaveChangesAsync();
 
         var service = Service(db, new FakePayPalGateway(7.14m, "USD"));
-        var order = await service.CreatePatientPayPalOrderAsync(data.PatientId, data.AppointmentId);
+        var order = await service.CreatePatientPayPalOrderAsync(
+            data.PatientId, data.AppointmentId, PaymentChannel.Tarjeta);
 
         Assert.Null(order.Error);
         Assert.Equal("ORDER-TEST", order.Order?.OrderId);
@@ -112,6 +114,7 @@ public class PaymentsTests
         Assert.Equal(7.14m, attempt.ChargedAmount);
         Assert.Equal("USD", attempt.ChargedCurrency);
         Assert.Equal(3.50m, attempt.ExchangeRate);
+        Assert.Equal(PaymentChannel.Tarjeta, attempt.Channel);
     }
 
     [Fact]
@@ -154,6 +157,7 @@ public class PaymentsTests
         Assert.Null(cash.Error);
         Assert.Equal("Pagado", cash.Payment?.Status);
         Assert.Equal("Efectivo", cash.Payment?.Method);
+        Assert.Equal("Efectivo", cash.Payment?.Channel);
         Assert.Equal(AttendanceConfirmationStatus.Confirmada, appointment.AttendanceStatus);
 
         var link = await service.CreateCashierPayPalLinkAsync(appointment.Payment.Id);
@@ -173,7 +177,8 @@ public class PaymentsTests
         await db.SaveChangesAsync();
 
         var service = Service(db, new FakePayPalGateway(7.14m, "USD"));
-        var order = await service.CreatePatientPayPalOrderAsync(data.PatientId, data.AppointmentId);
+        var order = await service.CreatePatientPayPalOrderAsync(
+            data.PatientId, data.AppointmentId, PaymentChannel.PayPal);
         Assert.NotNull(order.Order);
 
         var accepted = await service.ProcessPayPalWebhookAsync(
@@ -188,9 +193,63 @@ public class PaymentsTests
 
         Assert.True(accepted);
         Assert.Equal(PaymentStatus.Pagado, appointment.Payment.Status);
+        Assert.Equal(PaymentChannel.PayPal, appointment.Payment.Channel);
         Assert.Equal(AttendanceConfirmationStatus.Confirmada, appointment.AttendanceStatus);
         Assert.NotNull(appointment.AttendanceRespondedAt);
     }
+
+    [Fact]
+    public async Task Reports_SeparateCashPayPalAndCard_AndCalculateOwnCash()
+    {
+        await using var db = Memory(Guid.NewGuid().ToString());
+        var cashier = new User
+        {
+            Dni = "70000005",
+            Email = "cashier-report@example.test",
+            FullName = "Caja Reporte",
+            Role = "Caja",
+            PasswordHash = "test"
+        };
+        var paidAt = new DateTimeOffset(
+            PaymentReportService.Today.ToDateTime(new TimeOnly(10, 0)),
+            TimeSpan.FromHours(-5));
+        db.Users.Add(cashier);
+        db.Payments.AddRange(
+            PaidPayment(40m, PaymentChannel.Efectivo, paidAt, cashier.Id),
+            PaidPayment(25m, PaymentChannel.PayPal, paidAt),
+            PaidPayment(35m, PaymentChannel.Tarjeta, paidAt));
+        await db.SaveChangesAsync();
+
+        var service = new PaymentReportService(db);
+        var cashierSummary = await service.CashierDailyAsync(cashier.Id, PaymentReportService.Today);
+        var adminReport = await service.AdminReportAsync(
+            PaymentReportService.Today, PaymentReportService.Today);
+
+        Assert.Equal(100m, cashierSummary.ClinicTotal);
+        Assert.Equal(40m, cashierSummary.OwnCashTotal);
+        Assert.Equal(25m, cashierSummary.PayPalTotal);
+        Assert.Equal(35m, cashierSummary.CardTotal);
+        Assert.Equal(100m, adminReport.Total);
+        Assert.Equal(3, adminReport.PaymentsCount);
+        Assert.Single(adminReport.CashByCashier);
+    }
+
+    private static Payment PaidPayment(
+        decimal amount,
+        PaymentChannel channel,
+        DateTimeOffset paidAt,
+        Guid? cashierId = null) => new()
+    {
+        AppointmentId = Guid.NewGuid(),
+        Amount = amount,
+        Currency = "PEN",
+        Status = PaymentStatus.Pagado,
+        Method = channel == PaymentChannel.Efectivo ? PaymentMethod.Efectivo : PaymentMethod.PayPal,
+        Channel = channel,
+        PaidAt = paidAt,
+        ReceiptNumber = $"PAG-TEST-{Guid.NewGuid().ToString("N")[..8]}",
+        RegisteredByCashierId = cashierId
+    };
 
     private static PaymentService Service(AppDbContext db, IPayPalGateway gateway)
     {

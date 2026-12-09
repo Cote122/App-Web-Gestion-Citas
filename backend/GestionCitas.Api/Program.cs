@@ -42,6 +42,7 @@ builder.Services.AddHostedService<AvailabilitySlotGenerationWorker>();
 builder.Services.AddHostedService<EmailOutboxWorker>();
 builder.Services.AddScoped<AdminAppointmentChangeService>();
 builder.Services.AddScoped<PaymentService>();
+builder.Services.AddScoped<PaymentReportService>();
 builder.Services.AddHttpClient<IPayPalGateway, PayPalGateway>(client =>
 {
     client.Timeout = TimeSpan.FromSeconds(20);

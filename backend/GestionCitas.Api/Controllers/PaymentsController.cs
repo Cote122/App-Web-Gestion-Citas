@@ -1,4 +1,6 @@
 using System.Security.Claims;
+using GestionCitas.Api.Dtos;
+using GestionCitas.Api.Models;
 using GestionCitas.Api.Services.Payments;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -40,10 +42,14 @@ public class PaymentsController(PaymentService payments) : ControllerBase
     [HttpPost("appointments/{appointmentId:guid}/paypal-order")]
     public async Task<IActionResult> CreatePayPalOrder(
         Guid appointmentId,
+        CreatePayPalOrderRequest request,
         CancellationToken cancellationToken)
     {
+        if (!Enum.TryParse<PaymentChannel>(request.Channel, true, out var channel))
+            return BadRequest(new { message = "Selecciona PayPal o tarjeta como medio de pago." });
+
         var (order, error) = await payments.CreatePatientPayPalOrderAsync(
-            CurrentUserId(), appointmentId, cancellationToken);
+            CurrentUserId(), appointmentId, channel, cancellationToken);
         return order is null ? BadRequest(new { message = error }) : Ok(order);
     }
 

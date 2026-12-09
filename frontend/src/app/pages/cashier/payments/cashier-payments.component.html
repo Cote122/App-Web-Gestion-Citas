@@ -7,6 +7,13 @@
     <button class="btn btn-secondary" type="button" (click)="load()" [disabled]="loading">Actualizar</button>
   </div>
 
+  <section class="daily-summary" *ngIf="summary as totals">
+    <article><small>Total cobrado hoy</small><b>{{ totals.currency }} {{ totals.clinicTotal | number:'1.2-2' }}</b><span>{{ totals.paymentsCount }} pago(s)</span></article>
+    <article class="cash"><small>Efectivo total</small><b>{{ totals.currency }} {{ totals.cashTotal | number:'1.2-2' }}</b><span>Mi caja: {{ totals.currency }} {{ totals.ownCashTotal | number:'1.2-2' }}</span></article>
+    <article class="paypal"><small>Cuenta PayPal</small><b>{{ totals.currency }} {{ totals.payPalTotal | number:'1.2-2' }}</b><span>Confirmado automáticamente</span></article>
+    <article class="card-total"><small>Tarjeta vía PayPal</small><b>{{ totals.currency }} {{ totals.cardTotal | number:'1.2-2' }}</b><span>Crédito o débito</span></article>
+  </section>
+
   <form class="filters" (ngSubmit)="applyFilters()">
     <label>Paciente, DNI o cita
       <input name="search" [(ngModel)]="search" placeholder="Ej. 70000011 o CIT-2026">
@@ -37,7 +44,7 @@
       <div>
         <small>Monto de la cita</small><b>{{ item.currency }} {{ item.amount | number:'1.2-2' }}</b>
         <span *ngIf="item.providerOrderId">PayPal: {{ item.payPalCurrency }} {{ item.payPalAmount | number:'1.2-2' }}</span>
-        <span>{{ item.method }}</span>
+        <span>{{ channelLabel(item) }}</span>
       </div>
       <div>
         <span class="status" [ngClass]="statusClass(item)">{{ statusLabel(item) }}</span>
