@@ -89,6 +89,14 @@ public class PaymentsTests
         Assert.Equal(PaymentAttemptStatus.Capturado, (await db.PaymentAttempts.SingleAsync()).Status);
         Assert.Equal(AttendanceConfirmationStatus.Confirmada, appointment.AttendanceStatus);
         Assert.NotNull(appointment.AttendanceRespondedAt);
+        var receiptEmail = await db.NotificationOutbox.SingleAsync(
+            x => x.Type == "PaymentConfirmationReceipt");
+        Assert.Equal(data.AppointmentId, receiptEmail.RelatedAppointmentId);
+        Assert.Equal("patient@example.test", receiptEmail.RecipientEmail);
+        Assert.Contains(capture.Payment!.ReceiptNumber!, receiptEmail.Body);
+        Assert.Contains("Cuenta PayPal", receiptEmail.Body);
+        Assert.Contains("asistencia quedó confirmada", receiptEmail.Body);
+        Assert.Contains("<table", receiptEmail.Body);
     }
 
     [Fact]
@@ -159,6 +167,10 @@ public class PaymentsTests
         Assert.Equal("Efectivo", cash.Payment?.Method);
         Assert.Equal("Efectivo", cash.Payment?.Channel);
         Assert.Equal(AttendanceConfirmationStatus.Confirmada, appointment.AttendanceStatus);
+        var cashReceipt = (await db.NotificationOutbox.SingleAsync(
+            x => x.Type == "PaymentConfirmationReceipt")).Body;
+        Assert.Contains("Medio de pago", cashReceipt);
+        Assert.Contains("Efectivo", cashReceipt);
 
         var link = await service.CreateCashierPayPalLinkAsync(appointment.Payment.Id);
         Assert.Null(link.Link);
@@ -196,6 +208,20 @@ public class PaymentsTests
         Assert.Equal(PaymentChannel.PayPal, appointment.Payment.Channel);
         Assert.Equal(AttendanceConfirmationStatus.Confirmada, appointment.AttendanceStatus);
         Assert.NotNull(appointment.AttendanceRespondedAt);
+
+        var acceptedAgain = await service.ProcessPayPalWebhookAsync(
+            new PayPalWebhookHeaders("T-2", "2026-12-09T00:00:01Z", "https://example.test/cert", "SHA256withRSA", "signature"),
+            """
+            {
+              "id": "WH-TEST-DUPLICATE",
+              "event_type": "CHECKOUT.ORDER.APPROVED",
+              "resource": { "id": "ORDER-TEST" }
+            }
+            """);
+        Assert.True(acceptedAgain);
+        Assert.Single(await db.NotificationOutbox
+            .Where(x => x.Type == "PaymentConfirmationReceipt")
+            .ToListAsync());
     }
 
     [Fact]

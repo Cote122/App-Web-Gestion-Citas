@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using System.Text.Json;
 using GestionCitas.Api.Common;
 using GestionCitas.Api.Data;
@@ -107,7 +108,9 @@ public class PaymentService(
         CancellationToken cancellationToken = default)
     {
         var attempt = await db.PaymentAttempts
+            .Include(x => x.Payment).ThenInclude(x => x.Appointment).ThenInclude(x => x.Patient)
             .Include(x => x.Payment).ThenInclude(x => x.Appointment).ThenInclude(x => x.Slot)
+                .ThenInclude(x => x.Professional).ThenInclude(x => x.Specialty)
             .FirstOrDefaultAsync(
                 x => x.ProviderOrderId == orderId && x.Payment.Appointment.PatientId == patientId,
                 cancellationToken);
@@ -207,7 +210,9 @@ public class PaymentService(
 
         var attempt = await db.PaymentAttempts
             .Include(x => x.Payment).ThenInclude(x => x.Attempts)
-            .Include(x => x.Payment).ThenInclude(x => x.Appointment)
+            .Include(x => x.Payment).ThenInclude(x => x.Appointment).ThenInclude(x => x.Patient)
+            .Include(x => x.Payment).ThenInclude(x => x.Appointment).ThenInclude(x => x.Slot)
+                .ThenInclude(x => x.Professional).ThenInclude(x => x.Specialty)
             .FirstOrDefaultAsync(x => x.ProviderOrderId == orderId, cancellationToken);
         if (attempt is null)
         {
@@ -651,6 +656,68 @@ public class PaymentService(
                 Details = $"La asistencia a la cita {appointment.Code} se confirmó al acreditarse el pago."
             });
         }
+
+        QueuePaymentConfirmationReceipt(payment, attempt);
+    }
+
+    private void QueuePaymentConfirmationReceipt(Payment payment, PaymentAttempt? attempt)
+    {
+        var appointment = payment.Appointment;
+        const string notificationType = "PaymentConfirmationReceipt";
+        if (db.NotificationOutbox.Local.Any(x =>
+                x.RelatedAppointmentId == appointment.Id &&
+                x.Type == notificationType))
+            return;
+
+        var channel = payment.Channel switch
+        {
+            PaymentChannel.Tarjeta => "Tarjeta vía PayPal",
+            PaymentChannel.PayPal => "Cuenta PayPal",
+            PaymentChannel.Efectivo => "Efectivo",
+            _ => payment.Method.ToString()
+        };
+        var chargedAmount = attempt is not null && payment.Channel != PaymentChannel.Efectivo
+            ? $"<tr><td>Importe procesado por PayPal</td><td><b>{Html(attempt.ChargedCurrency)} " +
+              $"{attempt.ChargedAmount.ToString("0.00", CultureInfo.InvariantCulture)}</b></td></tr>"
+            : string.Empty;
+        var paidAt = payment.PaidAt ?? PeruClock.Now;
+
+        db.NotificationOutbox.Add(new NotificationOutbox
+        {
+            RecipientUserId = appointment.PatientId,
+            RelatedAppointmentId = appointment.Id,
+            RecipientEmail = appointment.Patient.Email,
+            Type = notificationType,
+            Subject = $"Pago confirmado y asistencia registrada - {appointment.Code}",
+            Body =
+                $"<div style=\"font-family:Arial,sans-serif;max-width:620px;color:#243447\">" +
+                $"<div style=\"background:#0b6fa4;color:white;padding:18px;border-radius:10px 10px 0 0\">" +
+                $"<b>GESTIÓN SALUD</b><br><span style=\"font-size:20px\">Constancia de pago</span></div>" +
+                $"<div style=\"border:1px solid #d9e2e8;padding:18px;border-radius:0 0 10px 10px\">" +
+                $"<p>Hola <b>{Html(appointment.Patient.FullName)}</b>,</p>" +
+                $"<p>Hemos recibido correctamente tu pago y tu asistencia quedó confirmada.</p>" +
+                $"<table cellpadding=\"7\" style=\"width:100%;background:#f5f8fa;border-radius:8px\">" +
+                $"<tr><td>Constancia</td><td><b>{Html(payment.ReceiptNumber)}</b></td></tr>" +
+                $"<tr><td>Código de cita</td><td><b>{Html(appointment.Code)}</b></td></tr>" +
+                $"<tr><td>Especialidad</td><td>{Html(appointment.Slot.Professional.Specialty.Name)}</td></tr>" +
+                $"<tr><td>Profesional</td><td>{Html(appointment.Slot.Professional.FullName)}</td></tr>" +
+                $"<tr><td>Fecha de cita</td><td>{appointment.Slot.StartAt:dd/MM/yyyy HH:mm}</td></tr>" +
+                $"<tr><td>Consultorio</td><td>{Html(appointment.Slot.Professional.Office)}</td></tr>" +
+                $"<tr><td>Importe</td><td><b>{Html(payment.Currency)} " +
+                $"{payment.Amount.ToString("0.00", CultureInfo.InvariantCulture)}</b></td></tr>" +
+                $"<tr><td>Medio de pago</td><td>{Html(channel)}</td></tr>" + chargedAmount +
+                $"<tr><td>Fecha de pago</td><td>{paidAt:dd/MM/yyyy HH:mm}</td></tr></table>" +
+                $"<p style=\"background:#eaf7ef;color:#16794b;padding:10px;border-radius:8px;text-align:center\">" +
+                $"<b>ASISTENCIA CONFIRMADA</b></p>" +
+                $"<p style=\"font-size:12px;color:#667085\">Constancia interna para fines de demostración; " +
+                $"no constituye una boleta de venta electrónica SUNAT.</p></div></div>"
+        });
+    }
+
+    private static string Html(string? value)
+    {
+        var encoded = WebUtility.HtmlEncode(value ?? string.Empty);
+        return encoded.Length <= 120 ? encoded : encoded[..120] + "…";
     }
 
     private static void ApplyFundingSource(PaymentAttempt attempt, string? fundingSource)

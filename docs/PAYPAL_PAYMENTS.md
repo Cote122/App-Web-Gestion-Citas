@@ -101,13 +101,21 @@ Antes de publicar el backend sobre una base existente, ejecutar `database/15_pag
 - Los importes del reporte se expresan en la moneda local de la cita (`PEN`). El cargo equivalente enviado a PayPal continúa guardándose en `USD` dentro de cada intento.
 - El canal se toma de la opción elegida en el popup y, cuando PayPal devuelve `payment_source`, el backend usa esa información como confirmación del medio real.
 
+## Constancia de pago por correo
+
+Al acreditarse un pago por cuenta PayPal, tarjeta o efectivo, el backend confirma la asistencia y agrega una notificación `PaymentConfirmationReceipt` a `NotificationOutbox`. El correo incluye el número interno de constancia, datos de la cita, importe local, medio de pago y el cargo en dólares cuando corresponde.
+
+La constancia se crea una sola vez por cita y se envía mediante el trabajador de correos existente. Un error del servidor SMTP no revierte ni invalida el pago: la notificación conserva su estado para revisión o reintento. Para el despacho automático deben estar activos `Email:Enabled` y `Email:AutomaticDispatchEnabled`.
+
+Este mensaje es una constancia interna para la demostración y no una boleta de venta electrónica SUNAT.
+
 ## Prueba Sandbox
 
 1. Iniciar sesión como paciente y usar una cita futura con solicitud de confirmación.
 2. Indicar **Sí, asistiré** y comprobar que el popup se abra, manteniendo la asistencia pendiente.
 3. Probar **Pagar con PayPal** con una cuenta Sandbox de tipo Personal; no usar una cuenta real.
 4. Repetir con otra cita usando **Pagar con tarjeta** y una tarjeta de prueba de PayPal Sandbox.
-5. Validar que cancelar o cerrar mantenga la asistencia pendiente y que un pago aprobado genere comprobante y confirme la asistencia.
+5. Validar que cancelar o cerrar mantenga la asistencia pendiente y que un pago aprobado genere comprobante, confirme la asistencia y encole una sola constancia por correo.
 6. Iniciar sesión como Caja (`70000002`) y abrir **Gestión de pagos**.
 7. Probar **Nuevo enlace** y **Registrar efectivo**. **Reintentar validación** debe aparecer únicamente cuando la comprobación automática haya fallado.
 
