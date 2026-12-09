@@ -27,6 +27,8 @@ export class CashierPaymentsComponent implements OnInit {
   copied = false;
   cashPayment?: CashierPayment;
   cashNotes = '';
+  receiptPayment?: CashierPayment;
+  receiptEmail = '';
   alertTitle = '';
   alertMessage = '';
 
@@ -112,6 +114,32 @@ export class CashierPaymentsComponent implements OnInit {
           this.load();
         },
         error: error => this.showAlert('No se pudo registrar el efectivo', error?.error?.message ?? 'Intenta nuevamente.')
+      });
+  }
+
+  requestReceiptResend(item: CashierPayment): void {
+    this.receiptPayment = item;
+    this.receiptEmail = item.patientEmail;
+  }
+
+  confirmReceiptResend(): void {
+    if (!this.receiptPayment || !this.receiptEmail.trim()) return;
+    const id = this.receiptPayment.id;
+    this.processingId = id;
+    this.api.cashierResendPaymentReceipt(id, this.receiptEmail.trim())
+      .pipe(finalize(() => this.processingId = ''))
+      .subscribe({
+        next: result => {
+          this.receiptPayment = undefined;
+          this.showAlert(
+            'Constancia agregada a la cola',
+            `La confirmación de pago se enviará a ${result.email}.`
+          );
+        },
+        error: error => this.showAlert(
+          'No se pudo reenviar la constancia',
+          error?.error?.message ?? 'Verifica el correo e intenta nuevamente.'
+        )
       });
   }
 

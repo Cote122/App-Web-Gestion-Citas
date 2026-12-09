@@ -40,7 +40,7 @@ public class EmailOutboxService(
                     item.RecipientEmail,
                     item.Subject,
                     item.Body,
-                    item.Type == "PaymentConfirmationReceipt",
+                    item.Type.StartsWith("PaymentConfirmationReceipt", StringComparison.Ordinal),
                     cancellationToken);
 
                 item.Status = "Enviado";

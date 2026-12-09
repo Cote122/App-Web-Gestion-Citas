@@ -175,6 +175,26 @@ public class PaymentsTests
         var link = await service.CreateCashierPayPalLinkAsync(appointment.Payment.Id);
         Assert.Null(link.Link);
         Assert.Equal("La cita ya está pagada.", link.Error);
+
+        var resend = await service.ResendPaymentReceiptAsync(
+            appointment.Payment.Id, cashier.Id, "alternate@example.test");
+        Assert.Null(resend.Error);
+        Assert.Equal("alternate@example.test", resend.Email);
+        var receiptEmails = await db.NotificationOutbox
+            .Where(x => x.Type.StartsWith("PaymentConfirmationReceipt"))
+            .OrderBy(x => x.CreatedAt)
+            .ToListAsync();
+        Assert.Equal(2, receiptEmails.Count);
+        Assert.Equal("alternate@example.test", receiptEmails[1].RecipientEmail);
+        Assert.Contains("Efectivo", receiptEmails[1].Body);
+        Assert.Single(await db.AppointmentAuditLogs
+            .Where(x => x.EventType == "PaymentReceiptResent")
+            .ToListAsync());
+
+        var invalidResend = await service.ResendPaymentReceiptAsync(
+            appointment.Payment.Id, cashier.Id, "correo-invalido");
+        Assert.Null(invalidResend.Email);
+        Assert.Equal("Ingresa un correo destinatario válido.", invalidResend.Error);
     }
 
     [Fact]

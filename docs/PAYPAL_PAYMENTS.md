@@ -107,6 +107,8 @@ Al acreditarse un pago por cuenta PayPal, tarjeta o efectivo, el backend confirm
 
 La constancia se crea una sola vez por cita y se envía mediante el trabajador de correos existente. Un error del servidor SMTP no revierte ni invalida el pago: la notificación conserva su estado para revisión o reintento. Para el despacho automático deben estar activos `Email:Enabled` y `Email:AutomaticDispatchEnabled`.
 
+Después de un pago, **Mis citas** actualiza por AJAX el pago y la asistencia sin exigir `F5`. Caja puede usar **Reenviar constancia** sobre cualquier pago confirmado, conservar el correo del paciente o indicar otro destinatario. Cada reenvío queda en `NotificationOutbox` y genera una entrada de auditoría sin modificar el pago original.
+
 Este mensaje es una constancia interna para la demostración y no una boleta de venta electrónica SUNAT.
 
 ## Prueba Sandbox

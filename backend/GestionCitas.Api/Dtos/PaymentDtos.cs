@@ -64,3 +64,5 @@ public record PayPalCheckoutConfigurationDto(
 public record CreatePayPalOrderRequest(string? Channel);
 
 public record RegisterCashPaymentRequest(string? Notes);
+
+public record ResendPaymentReceiptRequest(string? Email);

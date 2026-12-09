@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using System.Net.Mail;
 using System.Text.Json;
 using GestionCitas.Api.Common;
 using GestionCitas.Api.Data;
@@ -393,6 +394,49 @@ public class PaymentService(
         return (ToCashierDto(payment), null);
     }
 
+    public async Task<(string? Email, string? Error)> ResendPaymentReceiptAsync(
+        Guid paymentId,
+        Guid cashierId,
+        string? email,
+        CancellationToken cancellationToken = default)
+    {
+        var payment = await PaymentQuery().FirstOrDefaultAsync(
+            x => x.Id == paymentId, cancellationToken);
+        if (payment is null) return (null, "Pago no encontrado.");
+        if (payment.Status != PaymentStatus.Pagado || string.IsNullOrWhiteSpace(payment.ReceiptNumber))
+            return (null, "La constancia solo puede reenviarse cuando el pago está confirmado.");
+
+        var recipient = string.IsNullOrWhiteSpace(email)
+            ? payment.Appointment.Patient.Email.Trim()
+            : email.Trim();
+        if (recipient.Length > 200 || !MailAddress.TryCreate(recipient, out _))
+            return (null, "Ingresa un correo destinatario válido.");
+
+        var attempt = payment.Channel == PaymentChannel.Efectivo
+            ? null
+            : payment.Attempts
+                .Where(x => x.Status == PaymentAttemptStatus.Capturado)
+                .OrderByDescending(x => x.AttemptNumber)
+                .FirstOrDefault();
+        var notificationType =
+            $"PaymentConfirmationReceiptResend-{Guid.NewGuid().ToString("N")[..12]}";
+        db.NotificationOutbox.Add(BuildPaymentReceiptNotification(
+            payment, attempt, recipient, notificationType));
+        db.AppointmentAuditLogs.Add(new AppointmentAuditLog
+        {
+            AppointmentId = payment.AppointmentId,
+            PatientId = payment.Appointment.PatientId,
+            EventType = "PaymentReceiptResent",
+            PreviousSlotId = payment.Appointment.SlotId,
+            Details =
+                $"Caja solicitó el reenvío de la constancia {payment.ReceiptNumber} " +
+                $"al correo {recipient}. Usuario de Caja: {cashierId}."
+        });
+
+        await db.SaveChangesAsync(cancellationToken);
+        return (recipient, null);
+    }
+
     public async Task<(CashierPaymentDto? Payment, string? Error)> VerifyPayPalAsync(
         Guid paymentId,
         CancellationToken cancellationToken = default)
@@ -669,6 +713,20 @@ public class PaymentService(
                 x.Type == notificationType))
             return;
 
+        db.NotificationOutbox.Add(BuildPaymentReceiptNotification(
+            payment,
+            attempt,
+            appointment.Patient.Email,
+            notificationType));
+    }
+
+    private static NotificationOutbox BuildPaymentReceiptNotification(
+        Payment payment,
+        PaymentAttempt? attempt,
+        string recipientEmail,
+        string notificationType)
+    {
+        var appointment = payment.Appointment;
         var channel = payment.Channel switch
         {
             PaymentChannel.Tarjeta => "Tarjeta vía PayPal",
@@ -682,11 +740,11 @@ public class PaymentService(
             : string.Empty;
         var paidAt = payment.PaidAt ?? PeruClock.Now;
 
-        db.NotificationOutbox.Add(new NotificationOutbox
+        return new NotificationOutbox
         {
             RecipientUserId = appointment.PatientId,
             RelatedAppointmentId = appointment.Id,
-            RecipientEmail = appointment.Patient.Email,
+            RecipientEmail = recipientEmail,
             Type = notificationType,
             Subject = $"Pago confirmado y asistencia registrada - {appointment.Code}",
             Body =
@@ -711,7 +769,7 @@ public class PaymentService(
                 $"<b>ASISTENCIA CONFIRMADA</b></p>" +
                 $"<p style=\"font-size:12px;color:#667085\">Constancia interna para fines de demostración; " +
                 $"no constituye una boleta de venta electrónica SUNAT.</p></div></div>"
-        });
+        };
     }
 
     private static string Html(string? value)

@@ -547,10 +547,17 @@ export class AppointmentsComponent implements OnInit {
     if (!appointment) return;
 
     const payment = await firstValueFrom(this.api.capturePayPal(orderId));
-    const updated = { ...appointment, payment };
+    const updated: Appointment = {
+      ...appointment,
+      payment,
+      attendanceStatus: payment.status === 'Pagado'
+        ? 'Confirmada'
+        : appointment.attendanceStatus
+    };
     this.paymentAppointment = updated;
     this.items = this.items.map(item => item.id === appointment.id ? updated : item);
     this.paypalError = '';
+    if (payment.status === 'Pagado') this.load();
   }
 
   private async cancelSdkOrder(orderId?: string): Promise<void> {
