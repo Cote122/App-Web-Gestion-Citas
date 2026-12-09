@@ -11,7 +11,7 @@
 
     <div class="modal-foot">
       <button class="btn btn-secondary" type="button" [disabled]="busy" (click)="cancel()">Cancelar</button>
-      <button class="btn btn-danger-solid" type="button" [disabled]="busy" (click)="confirmed.emit()">{{ busy ? 'Procesando...' : confirmText }}</button>
+      <button class="btn" [ngClass]="tone === 'success' ? 'btn-success-solid' : 'btn-danger-solid'" type="button" [disabled]="busy" (click)="confirmed.emit()">{{ busy ? 'Procesando...' : confirmText }}</button>
     </div>
   </div>
 </div>

@@ -20,6 +20,8 @@
 
 .modal-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 24px 34px 34px; border-top: 1px solid var(--line); }
 .btn-danger-solid { background: #c73939; border-color: #c73939; color: white; }
+.btn-success-solid { background: #1e8a4c; border-color: #1e8a4c; color: white; }
+.btn-success-solid:hover:not(:disabled) { background: #177348; border-color: #177348; }
 
 @media (max-width: 650px) {
   .modal-head, .modal-body, .modal-foot { padding-left: 20px; padding-right: 20px; }
