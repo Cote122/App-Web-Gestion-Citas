@@ -203,12 +203,15 @@ BEGIN TRY
     IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.PaymentAttempts') AND name = N'UX_PaymentAttempts_Payment_Number')
         CREATE UNIQUE INDEX UX_PaymentAttempts_Payment_Number ON dbo.PaymentAttempts(PaymentId, AttemptNumber);
 
+    /* Channel usa su DEFAULT Pendiente. No se referencia aquí porque, en una
+       instalación existente, la columna se agrega dinámicamente más arriba y
+       SQL Server compila todo el lote antes de ejecutar ese ALTER TABLE. */
     INSERT INTO dbo.Payments
     (
-        Id, AppointmentId, Amount, Currency, Status, Method, Channel, CreatedAt
+        Id, AppointmentId, Amount, Currency, Status, Method, CreatedAt
     )
     SELECT
-        NEWID(), a.Id, s.Price, N'PEN', N'Pendiente', N'Pendiente', N'Pendiente',
+        NEWID(), a.Id, s.Price, N'PEN', N'Pendiente', N'Pendiente',
         SWITCHOFFSET(SYSDATETIMEOFFSET(), '-05:00')
     FROM dbo.Appointments a
     INNER JOIN dbo.AvailabilitySlots av ON av.Id = a.SlotId
