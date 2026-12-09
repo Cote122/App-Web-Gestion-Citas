@@ -13,6 +13,7 @@ import { AdminProfessionalsComponent } from './pages/admin/professionals/admin-p
 import { AdminPatientsComponent } from './pages/admin/patients/admin-patients.component';
 import { AdminSchedulesComponent } from './pages/admin/schedules/admin-schedules.component';
 import { AdminUsersComponent } from './pages/admin/users/admin-users.component';
+import { AdminStatisticsComponent } from './pages/admin/statistics/admin-statistics.component';
 import { AgendaComponent } from './pages/agenda/agenda.component';
 import { ProfessionalAbsencesComponent } from './pages/professional/absences/professional-absences.component';
 import { ResultsComponent } from './pages/results/results.component';
@@ -40,6 +41,8 @@ export const routes: Routes = [
       { path: 'prescriptions/appointments/:appointmentId', component: PrescriptionsComponent, canActivate: [professionalGuard] },
       { path: 'results/appointments/:appointmentId', component: ResultsComponent, canActivate: [professionalGuard] },
       { path: 'admin/users', component: AdminUsersComponent, canActivate: [adminGuard] },
+      // HU-29 y HU-30: estadísticas de citas (solo Administrador).
+      { path: 'admin/statistics', component: AdminStatisticsComponent, canActivate: [adminGuard] },
       { path: 'admin/prescriptions', component: AdminPrescriptionsComponent, canActivate: [adminGuard] },
       { path: 'admin/specialties', component: AdminSpecialtiesComponent, canActivate: [adminGuard] },
       { path: 'admin/professionals', component: AdminProfessionalsComponent, canActivate: [adminGuard] },
