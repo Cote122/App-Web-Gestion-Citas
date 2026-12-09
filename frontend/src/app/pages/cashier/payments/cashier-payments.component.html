@@ -2,7 +2,7 @@
   <div class="head">
     <div>
       <h2>Gestión de pagos</h2>
-      <p>Valida operaciones de PayPal Sandbox, regenera enlaces o registra pagos en efectivo.</p>
+      <p>Los pagos de PayPal se confirman automáticamente. Regenera enlaces, atiende errores o registra efectivo.</p>
     </div>
     <button class="btn btn-secondary" type="button" (click)="load()" [disabled]="loading">Actualizar</button>
   </div>
@@ -49,8 +49,8 @@
                 (click)="generateLink(item)" [disabled]="processingId === item.id">
           {{ item.providerOrderId ? 'Nuevo enlace' : 'Generar enlace' }}
         </button>
-        <button *ngIf="item.providerOrderId && item.status !== 'Pagado'" class="btn btn-secondary" type="button"
-                (click)="verify(item)" [disabled]="processingId === item.id">Validar PayPal</button>
+        <button *ngIf="item.providerOrderId && item.status === 'Fallido'" class="btn btn-secondary" type="button"
+                (click)="verify(item)" [disabled]="processingId === item.id">Reintentar validación</button>
         <button *ngIf="item.status !== 'Pagado'" class="btn btn-cash" type="button"
                 (click)="requestCash(item)" [disabled]="processingId === item.id">Registrar efectivo</button>
       </div>

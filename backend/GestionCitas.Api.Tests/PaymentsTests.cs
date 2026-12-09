@@ -42,6 +42,9 @@ public class PaymentsTests
         Assert.Equal(7.14m, result.Appointment.Payment.PayPalAmount);
         Assert.Equal("USD", result.Appointment.Payment.PayPalCurrency);
         Assert.Single(await db.Payments.ToListAsync());
+        var pendingAppointment = await db.Appointments.SingleAsync(x => x.Id == data.AppointmentId);
+        Assert.Equal(AttendanceConfirmationStatus.Pendiente, pendingAppointment.AttendanceStatus);
+        Assert.Null(pendingAppointment.AttendanceRespondedAt);
     }
 
     private sealed class PaymentSqliteDbContext(DbContextOptions<AppDbContext> options) : AppDbContext(options)
@@ -61,7 +64,6 @@ public class PaymentsTests
         var appointment = await db.Appointments
             .Include(x => x.Slot).ThenInclude(x => x.Professional).ThenInclude(x => x.Specialty)
             .SingleAsync(x => x.Id == data.AppointmentId);
-        appointment.AttendanceStatus = AttendanceConfirmationStatus.Confirmada;
         appointment.Payment = new Payment
         {
             Amount = appointment.Slot.Professional.Specialty.Price,
@@ -84,6 +86,8 @@ public class PaymentsTests
         Assert.Equal("PayPal", capture.Payment?.Method);
         Assert.StartsWith("PAG-", capture.Payment?.ReceiptNumber);
         Assert.Equal(PaymentAttemptStatus.Capturado, (await db.PaymentAttempts.SingleAsync()).Status);
+        Assert.Equal(AttendanceConfirmationStatus.Confirmada, appointment.AttendanceStatus);
+        Assert.NotNull(appointment.AttendanceRespondedAt);
     }
 
     [Fact]
@@ -94,7 +98,6 @@ public class PaymentsTests
         var appointment = await db.Appointments
             .Include(x => x.Slot).ThenInclude(x => x.Professional).ThenInclude(x => x.Specialty)
             .SingleAsync(x => x.Id == data.AppointmentId);
-        appointment.AttendanceStatus = AttendanceConfirmationStatus.Confirmada;
         appointment.Payment = new Payment { Amount = 25m, Currency = "PEN" };
         await db.SaveChangesAsync();
 
@@ -142,7 +145,6 @@ public class PaymentsTests
         var appointment = await db.Appointments
             .Include(x => x.Slot).ThenInclude(x => x.Professional).ThenInclude(x => x.Specialty)
             .SingleAsync(x => x.Id == data.AppointmentId);
-        appointment.AttendanceStatus = AttendanceConfirmationStatus.Confirmada;
         appointment.Payment = new Payment { Amount = 25m, Currency = "PEN" };
         db.Users.Add(cashier);
         await db.SaveChangesAsync();
@@ -152,10 +154,42 @@ public class PaymentsTests
         Assert.Null(cash.Error);
         Assert.Equal("Pagado", cash.Payment?.Status);
         Assert.Equal("Efectivo", cash.Payment?.Method);
+        Assert.Equal(AttendanceConfirmationStatus.Confirmada, appointment.AttendanceStatus);
 
         var link = await service.CreateCashierPayPalLinkAsync(appointment.Payment.Id);
         Assert.Null(link.Link);
         Assert.Equal("La cita ya está pagada.", link.Error);
+    }
+
+    [Fact]
+    public async Task ApprovedWebhook_CapturesPaymentAndConfirmsAttendanceAutomatically()
+    {
+        await using var db = Memory(Guid.NewGuid().ToString());
+        var data = TestAppointments.Seed(db);
+        var appointment = await db.Appointments
+            .Include(x => x.Slot).ThenInclude(x => x.Professional).ThenInclude(x => x.Specialty)
+            .SingleAsync(x => x.Id == data.AppointmentId);
+        appointment.Payment = new Payment { Amount = 25m, Currency = "PEN" };
+        await db.SaveChangesAsync();
+
+        var service = Service(db, new FakePayPalGateway(7.14m, "USD"));
+        var order = await service.CreatePatientPayPalOrderAsync(data.PatientId, data.AppointmentId);
+        Assert.NotNull(order.Order);
+
+        var accepted = await service.ProcessPayPalWebhookAsync(
+            new PayPalWebhookHeaders("T-1", "2026-12-09T00:00:00Z", "https://example.test/cert", "SHA256withRSA", "signature"),
+            """
+            {
+              "id": "WH-TEST",
+              "event_type": "CHECKOUT.ORDER.APPROVED",
+              "resource": { "id": "ORDER-TEST" }
+            }
+            """);
+
+        Assert.True(accepted);
+        Assert.Equal(PaymentStatus.Pagado, appointment.Payment.Status);
+        Assert.Equal(AttendanceConfirmationStatus.Confirmada, appointment.AttendanceStatus);
+        Assert.NotNull(appointment.AttendanceRespondedAt);
     }
 
     private static PaymentService Service(AppDbContext db, IPayPalGateway gateway)
@@ -217,5 +251,11 @@ public class PaymentsTests
             string orderId,
             CancellationToken cancellationToken = default) =>
             CaptureOrderAsync(orderId, string.Empty, cancellationToken);
+
+        public Task<bool> VerifyWebhookSignatureAsync(
+            PayPalWebhookHeaders headers,
+            string webhookEventJson,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(true);
     }
 }

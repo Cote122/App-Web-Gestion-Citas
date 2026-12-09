@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text.Json;
 using GestionCitas.Api.Common;
 using GestionCitas.Api.Data;
 using GestionCitas.Api.Dtos;
@@ -42,11 +44,10 @@ public class PaymentService(
         var appointment = await PatientAppointmentQuery(patientId, appointmentId)
             .FirstOrDefaultAsync(cancellationToken);
         if (appointment is null) return (null, "Cita no encontrada.");
-        if (appointment.AttendanceStatus != AttendanceConfirmationStatus.Confirmada)
-            return (null, "El pago se habilita después de confirmar la asistencia.");
+        if (appointment.Payment is null)
+            return (null, "Primero indica que asistirás para habilitar el pago.");
 
-        var payment = await EnsurePaymentAsync(appointment, cancellationToken);
-        return (ToSummary(payment, settings), null);
+        return (ToSummary(appointment.Payment, settings), null);
     }
 
     public async Task<(PayPalLinkDto? Link, string? Error)> CreatePatientPayPalLinkAsync(
@@ -57,11 +58,10 @@ public class PaymentService(
         var appointment = await PatientAppointmentQuery(patientId, appointmentId)
             .FirstOrDefaultAsync(cancellationToken);
         if (appointment is null) return (null, "Cita no encontrada.");
-        if (appointment.AttendanceStatus != AttendanceConfirmationStatus.Confirmada)
-            return (null, "Primero debes confirmar que asistirás a la cita.");
+        if (appointment.Payment is null)
+            return (null, "Primero indica que asistirás para habilitar el pago.");
 
-        var payment = await EnsurePaymentAsync(appointment, cancellationToken);
-        return await CreatePayPalLinkAsync(payment, cancellationToken);
+        return await CreatePayPalLinkAsync(appointment.Payment, cancellationToken);
     }
 
     public async Task<(PayPalOrderDto? Order, string? Error)> CreatePatientPayPalOrderAsync(
@@ -72,10 +72,10 @@ public class PaymentService(
         var appointment = await PatientAppointmentQuery(patientId, appointmentId)
             .FirstOrDefaultAsync(cancellationToken);
         if (appointment is null) return (null, "Cita no encontrada.");
-        if (appointment.AttendanceStatus != AttendanceConfirmationStatus.Confirmada)
-            return (null, "Primero debes confirmar que asistirás a la cita.");
+        if (appointment.Payment is null)
+            return (null, "Primero indica que asistirás para habilitar el pago.");
 
-        var payment = await EnsurePaymentAsync(appointment, cancellationToken);
+        var payment = appointment.Payment;
         var (attempt, error) = await CreatePayPalOrderAsync(payment, false, cancellationToken);
         return attempt is null
             ? (null, error)
@@ -169,6 +169,165 @@ public class PaymentService(
         return (ToSummary(attempt.Payment, settings), null);
     }
 
+    public async Task<bool> ProcessPayPalWebhookAsync(
+        PayPalWebhookHeaders headers,
+        string webhookEventJson,
+        CancellationToken cancellationToken = default)
+    {
+        if (!await payPal.VerifyWebhookSignatureAsync(headers, webhookEventJson, cancellationToken))
+            return false;
+
+        using var document = JsonDocument.Parse(webhookEventJson);
+        var root = document.RootElement;
+        var eventId = JsonString(root, "id") ?? "sin-id";
+        var eventType = JsonString(root, "event_type") ?? string.Empty;
+        if (!root.TryGetProperty("resource", out var resource))
+        {
+            logger.LogWarning("Webhook PayPal {EventId} sin recurso. Tipo: {EventType}", eventId, eventType);
+            return true;
+        }
+
+        var orderId = eventType == "CHECKOUT.ORDER.APPROVED"
+            ? JsonString(resource, "id")
+            : RelatedOrderId(resource) ??
+              (eventType == "CHECKOUT.PAYMENT-APPROVAL.REVERSED" ? JsonString(resource, "id") : null);
+        if (string.IsNullOrWhiteSpace(orderId))
+        {
+            logger.LogInformation(
+                "Webhook PayPal {EventId} ignorado porque no contiene una orden. Tipo: {EventType}",
+                eventId,
+                eventType);
+            return true;
+        }
+
+        var attempt = await db.PaymentAttempts
+            .Include(x => x.Payment).ThenInclude(x => x.Attempts)
+            .Include(x => x.Payment).ThenInclude(x => x.Appointment)
+            .FirstOrDefaultAsync(x => x.ProviderOrderId == orderId, cancellationToken);
+        if (attempt is null)
+        {
+            logger.LogWarning(
+                "Webhook PayPal {EventId} corresponde a una orden desconocida: {OrderId}",
+                eventId,
+                orderId);
+            return true;
+        }
+
+        if (attempt.Payment.Status == PaymentStatus.Pagado)
+            return true;
+
+        switch (eventType)
+        {
+            case "CHECKOUT.ORDER.APPROVED":
+                await CaptureApprovedWebhookAsync(attempt, cancellationToken);
+                break;
+
+            case "PAYMENT.CAPTURE.COMPLETED":
+                await CompleteCaptureWebhookAsync(attempt, resource, cancellationToken);
+                break;
+
+            case "PAYMENT.CAPTURE.PENDING":
+                attempt.Payment.Status = PaymentStatus.EnProceso;
+                attempt.Payment.FailureReason = null;
+                attempt.Payment.UpdatedAt = PeruClock.Now;
+                await db.SaveChangesAsync(cancellationToken);
+                break;
+
+            case "PAYMENT.CAPTURE.DENIED":
+            case "CHECKOUT.PAYMENT-APPROVAL.REVERSED":
+                if (attempt.AttemptNumber == attempt.Payment.Attempts.Max(x => x.AttemptNumber))
+                {
+                    var reason = eventType == "PAYMENT.CAPTURE.DENIED"
+                        ? "PayPal rechazó la captura automática del pago."
+                        : "PayPal revirtió la aprobación antes de completar el pago.";
+                    await MarkFailedAsync(attempt, reason, cancellationToken);
+                }
+                break;
+
+            default:
+                logger.LogInformation(
+                    "Webhook PayPal {EventId} verificado e ignorado. Tipo: {EventType}",
+                    eventId,
+                    eventType);
+                break;
+        }
+
+        return true;
+    }
+
+    private async Task CaptureApprovedWebhookAsync(
+        PaymentAttempt attempt,
+        CancellationToken cancellationToken)
+    {
+        if (attempt.Status is PaymentAttemptStatus.Cancelado or PaymentAttemptStatus.Reemplazado)
+            return;
+
+        PayPalOrderResult result;
+        try
+        {
+            result = await payPal.CaptureOrderAsync(
+                attempt.ProviderOrderId,
+                $"capture-{attempt.Id:N}",
+                cancellationToken);
+        }
+        catch (PayPalGatewayException exception)
+        {
+            var reason = GatewayMessage(exception);
+            attempt.FailureReason = reason;
+            attempt.Payment.Status = PaymentStatus.Fallido;
+            attempt.Payment.FailureReason = reason;
+            attempt.Payment.UpdatedAt = PeruClock.Now;
+            await db.SaveChangesAsync(cancellationToken);
+            throw;
+        }
+
+        var validationError = ValidateCompletedPayment(attempt, result);
+        if (validationError is not null)
+        {
+            await MarkFailedAsync(attempt, validationError, cancellationToken);
+            return;
+        }
+
+        MarkPaid(attempt.Payment, attempt, result.CaptureId!, PaymentMethod.PayPal, null);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task CompleteCaptureWebhookAsync(
+        PaymentAttempt attempt,
+        JsonElement resource,
+        CancellationToken cancellationToken)
+    {
+        var amountValue = resource.TryGetProperty("amount", out var amount)
+            ? JsonString(amount, "value")
+            : null;
+        var currency = resource.TryGetProperty("amount", out amount)
+            ? JsonString(amount, "currency_code")
+            : null;
+        decimal? capturedAmount = decimal.TryParse(
+            amountValue,
+            NumberStyles.Number,
+            CultureInfo.InvariantCulture,
+            out var parsedAmount)
+                ? parsedAmount
+                : null;
+        var result = new PayPalOrderResult(
+            attempt.ProviderOrderId,
+            JsonString(resource, "status") ?? "",
+            null,
+            JsonString(resource, "id"),
+            capturedAmount,
+            currency);
+        var validationError = ValidateCompletedPayment(attempt, result);
+        if (validationError is not null)
+        {
+            await MarkFailedAsync(attempt, validationError, cancellationToken);
+            return;
+        }
+
+        MarkPaid(attempt.Payment, attempt, result.CaptureId!, PaymentMethod.PayPal, null);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
     public async Task<List<CashierPaymentDto>> CashierPaymentsAsync(
         string? search,
         string? status,
@@ -176,7 +335,8 @@ public class PaymentService(
     {
         await EnsureConfirmedPaymentsAsync(cancellationToken);
 
-        var query = PaymentQuery().AsNoTracking();
+        var query = PaymentQuery().AsNoTracking()
+            .Where(x => x.Appointment.AttendanceStatus != AttendanceConfirmationStatus.NoAsistira);
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim();
@@ -253,7 +413,7 @@ public class PaymentService(
             {
                 result = await payPal.CaptureOrderAsync(
                     attempt.ProviderOrderId,
-                    $"cashier-capture-{attempt.Id:N}",
+                    $"capture-{attempt.Id:N}",
                     cancellationToken);
             }
             catch (PayPalGatewayException exception)
@@ -401,23 +561,6 @@ public class PaymentService(
         return (attempt, null);
     }
 
-    private async Task<Payment> EnsurePaymentAsync(Appointment appointment, CancellationToken cancellationToken)
-    {
-        if (appointment.Payment is not null) return appointment.Payment;
-
-        var payment = new Payment
-        {
-            AppointmentId = appointment.Id,
-            Appointment = appointment,
-            Amount = appointment.Slot.Professional.Specialty.Price,
-            Currency = settings.LocalCurrency.ToUpperInvariant()
-        };
-        appointment.Payment = payment;
-        db.Payments.Add(payment);
-        await db.SaveChangesAsync(cancellationToken);
-        return payment;
-    }
-
     private async Task EnsureConfirmedPaymentsAsync(CancellationToken cancellationToken)
     {
         var missing = await db.Appointments
@@ -455,7 +598,7 @@ public class PaymentService(
             .Include(x => x.Appointment).ThenInclude(x => x.Patient)
             .Include(x => x.Appointment).ThenInclude(x => x.Slot).ThenInclude(x => x.Professional).ThenInclude(x => x.Specialty);
 
-    private static void MarkPaid(
+    private void MarkPaid(
         Payment payment,
         PaymentAttempt? attempt,
         string? captureId,
@@ -478,6 +621,22 @@ public class PaymentService(
         payment.UpdatedAt = now;
         payment.FailureReason = null;
         payment.ReceiptNumber ??= $"PAG-{now:yyyy}-{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}";
+
+        var appointment = payment.Appointment;
+        if (appointment.AttendanceStatus != AttendanceConfirmationStatus.Confirmada)
+        {
+            appointment.AttendanceStatus = AttendanceConfirmationStatus.Confirmada;
+            appointment.AttendanceRespondedAt = now;
+            appointment.UpdatedAt = now;
+            db.AppointmentAuditLogs.Add(new AppointmentAuditLog
+            {
+                Appointment = appointment,
+                PatientId = appointment.PatientId,
+                EventType = "AttendanceConfirmed",
+                PreviousSlotId = appointment.SlotId,
+                Details = $"La asistencia a la cita {appointment.Code} se confirmó al acreditarse el pago."
+            });
+        }
     }
 
     private async Task MarkFailedAsync(
@@ -539,9 +698,23 @@ public class PaymentService(
             : $"PayPal no pudo procesar la operación (referencia {exception.DebugId}).";
     }
 
+    private static string? RelatedOrderId(JsonElement resource)
+    {
+        if (!resource.TryGetProperty("supplementary_data", out var supplementaryData) ||
+            !supplementaryData.TryGetProperty("related_ids", out var relatedIds))
+            return null;
+
+        return JsonString(relatedIds, "order_id");
+    }
+
+    private static string? JsonString(JsonElement element, string propertyName) =>
+        element.TryGetProperty(propertyName, out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString()
+            : null;
+
     private static bool CanPay(Payment payment) =>
         payment.Appointment.Status == AppointmentStatus.Confirmada &&
-        payment.Appointment.AttendanceStatus == AttendanceConfirmationStatus.Confirmada &&
+        payment.Appointment.AttendanceStatus != AttendanceConfirmationStatus.NoAsistira &&
         payment.Appointment.Slot.StartAt > DateTimeOffset.UtcNow;
 
     public static PaymentSummaryDto ToSummary(Payment payment, PayPalOptions? options = null)

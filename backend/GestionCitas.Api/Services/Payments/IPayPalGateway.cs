@@ -23,7 +23,19 @@ public interface IPayPalGateway
     Task<PayPalOrderResult> GetOrderAsync(
         string orderId,
         CancellationToken cancellationToken = default);
+
+    Task<bool> VerifyWebhookSignatureAsync(
+        PayPalWebhookHeaders headers,
+        string webhookEventJson,
+        CancellationToken cancellationToken = default);
 }
+
+public record PayPalWebhookHeaders(
+    string TransmissionId,
+    string TransmissionTime,
+    string CertificateUrl,
+    string AuthenticationAlgorithm,
+    string TransmissionSignature);
 
 public record PayPalOrderResult(
     string OrderId,

@@ -121,6 +121,44 @@ public class PayPalGateway(
         return await SendOrderRequestAsync(request, cancellationToken);
     }
 
+    public async Task<bool> VerifyWebhookSignatureAsync(
+        PayPalWebhookHeaders headers,
+        string webhookEventJson,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureConfigured();
+        if (string.IsNullOrWhiteSpace(settings.WebhookId))
+            throw new PayPalGatewayException(
+                "El webhook de PayPal aún no está configurado. Registra PayPal:WebhookId en el backend.");
+
+        using var webhookEvent = JsonDocument.Parse(webhookEventJson);
+        using var request = await AuthorizedRequestAsync(
+            HttpMethod.Post,
+            "/v1/notifications/verify-webhook-signature",
+            cancellationToken);
+        request.Content = JsonContent.Create(new
+        {
+            transmission_id = headers.TransmissionId,
+            transmission_time = headers.TransmissionTime,
+            cert_url = headers.CertificateUrl,
+            auth_algo = headers.AuthenticationAlgorithm,
+            transmission_sig = headers.TransmissionSignature,
+            webhook_id = settings.WebhookId,
+            webhook_event = webhookEvent.RootElement.Clone()
+        });
+
+        using var response = await http.SendAsync(request, cancellationToken);
+        var json = await response.Content.ReadAsStringAsync(cancellationToken);
+        if (!response.IsSuccessStatusCode)
+            throw BuildException(response, json, "PayPal no pudo verificar la firma del webhook.");
+
+        var verification = JsonSerializer.Deserialize<WebhookVerificationResponse>(json, JsonOptions);
+        return string.Equals(
+            verification?.VerificationStatus,
+            "SUCCESS",
+            StringComparison.OrdinalIgnoreCase);
+    }
+
     private async Task<HttpRequestMessage> AuthorizedRequestAsync(
         HttpMethod method,
         string path,
@@ -226,6 +264,8 @@ public class PayPalGateway(
     }
 
     private sealed record AccessTokenResponse([property: JsonPropertyName("access_token")] string? AccessToken);
+    private sealed record WebhookVerificationResponse(
+        [property: JsonPropertyName("verification_status")] string? VerificationStatus);
 
     private sealed class OrderResponse
     {

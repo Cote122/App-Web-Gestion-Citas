@@ -82,7 +82,7 @@
             <div class="attendance-actions" *ngIf="canRespondAttendance(item)">
               <button class="btn btn-primary"
                       (click)="requestAttendanceResponse(item, 'Confirmada')">
-                Sí, asistiré
+                {{ item.payment ? 'Continuar con el pago' : 'Sí, asistiré' }}
               </button>
               <button class="btn btn-secondary"
                       (click)="requestAttendanceResponse(item, 'NoAsistira')">

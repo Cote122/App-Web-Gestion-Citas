@@ -286,7 +286,7 @@ export class AppointmentsComponent implements OnInit {
     this.api.respondAttendance(id, response).subscribe({
       next: appointment => {
         if (response === 'Confirmada') {
-          // El pago se ofrece en un modal apenas el paciente confirma su asistencia.
+          // La intención abre el pago; la asistencia se confirma al acreditarse el cobro.
           this.openPayment(appointment);
         } else {
           this.showAlert(
@@ -338,7 +338,7 @@ export class AppointmentsComponent implements OnInit {
     switch (item.attendanceStatus) {
       case 'Confirmada': return 'Asistencia confirmada';
       case 'NoAsistira': return 'No asistirá';
-      default: return 'Pendiente de respuesta';
+      default: return item.payment ? 'Pendiente de pago' : 'Pendiente de respuesta';
     }
   }
 

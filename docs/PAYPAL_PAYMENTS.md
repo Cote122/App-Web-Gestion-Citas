@@ -1,16 +1,17 @@
 # Pagos con PayPal Sandbox y Caja
 
-El pago se habilita únicamente cuando el paciente responde **Sí, asistiré** a la solicitud de confirmación. La API crea el registro pendiente con el precio de la especialidad en soles y abre un popup con PayPal Expanded Checkout. PayPal recibe el importe equivalente en dólares. Las credenciales, la conversión, la creación de órdenes y la captura permanecen en el backend.
+El pago se habilita cuando el paciente responde **Sí, asistiré**. Esa respuesta expresa la intención de asistir, pero la asistencia permanece pendiente hasta que PayPal o Caja acreditan el pago. La API crea el registro pendiente con el precio de la especialidad en soles y abre un popup con PayPal Expanded Checkout. PayPal recibe el importe equivalente en dólares. Las credenciales, la conversión, la creación de órdenes y la captura permanecen en el backend.
 
 ## Flujo
 
-1. El paciente confirma su asistencia.
+1. El paciente indica que asistirá; la asistencia continúa pendiente de pago.
 2. La aplicación abre el popup de pago dentro de **Mis citas**.
 3. El paciente elige **Pagar con PayPal**, **Pagar con tarjeta** o **Cancelar**.
 4. El popup muestra el precio en `PEN`, su equivalente en `USD` y el tipo de cambio aplicado.
 5. Para tarjeta, los campos de número, vencimiento y CVV son componentes alojados por PayPal; la aplicación no recibe ni almacena esos datos.
 6. La API crea una orden con intención `CAPTURE`; después de la aprobación, el backend captura y valida el importe convertido, la moneda y el identificador de captura.
-7. Caja ve el precio de la cita en soles y el cargo de PayPal en dólares; además, puede validar, generar otro enlace o registrar efectivo en soles.
+7. Cuando el pago queda `Pagado`, la API confirma la asistencia en la misma operación. Cerrar o cancelar el popup no confirma la asistencia.
+8. Caja ve el precio de la cita en soles y el cargo de PayPal en dólares; además, puede generar otro enlace o registrar efectivo en soles. La validación manual solo aparece después de un error automático.
 
 Cada orden se guarda como un intento independiente. Al generar otra orden o enlace, el intento anterior queda como `Reemplazado`. Un pago confirmado genera un número de comprobante interno y no puede registrarse por segunda vez.
 
@@ -29,6 +30,7 @@ Crear una aplicación REST en el PayPal Developer Dashboard en modo **Sandbox**.
 ```bash
 dotnet user-secrets set "PayPal:ClientId" "TU_CLIENT_ID_SANDBOX"
 dotnet user-secrets set "PayPal:ClientSecret" "TU_CLIENT_SECRET_SANDBOX"
+dotnet user-secrets set "PayPal:WebhookId" "TU_WEBHOOK_ID_SANDBOX"
 ```
 
 No colocar el secreto en Angular ni subirlo a Git. La configuración no secreta ya está en `appsettings.json`:
@@ -38,6 +40,7 @@ No colocar el secreto en Angular ni subirlo a Git. La configuración no secreta 
   "BaseUrl": "https://api-m.sandbox.paypal.com",
   "ClientId": "",
   "ClientSecret": "",
+  "WebhookId": "",
   "Currency": "USD",
   "LocalCurrency": "PEN",
   "PenPerUsd": 3.50
@@ -50,11 +53,34 @@ El tipo de cambio es configurable y se fija al momento de crear cada orden. Así
 
 ## Configuración del backend publicado
 
+### Webhook Sandbox
+
+En la aplicación REST Sandbox de PayPal registrar esta URL pública HTTPS:
+
+```text
+https://TU_BACKEND_PUBLICO/api/paypal/webhook
+```
+
+Suscribir estos eventos:
+
+- `CHECKOUT.ORDER.APPROVED`
+- `PAYMENT.CAPTURE.COMPLETED`
+- `PAYMENT.CAPTURE.PENDING`
+- `PAYMENT.CAPTURE.DENIED`
+- `CHECKOUT.PAYMENT-APPROVAL.REVERSED`
+
+Copiar el **Webhook ID** generado por PayPal. No es el `ClientId`. El backend verifica cada firma mediante la API oficial de PayPal antes de procesar el evento. Los eventos duplicados son seguros: si el pago ya está confirmado, no se vuelve a cobrar ni se genera otro comprobante.
+
+PayPal no puede enviar webhooks a `localhost`. Para pruebas locales, el retorno `/app/payments/paypal-return` continúa capturando y confirmando el pago. Para probar el webhook se necesita el backend publicado en HTTPS o un túnel HTTPS temporal.
+
+### Variables de producción
+
 En MonsterASP.NET abrir **Websites → Manage → Scripting → Environment variables** y registrar:
 
 ```text
 PayPal__ClientId=TU_CLIENT_ID_SANDBOX
 PayPal__ClientSecret=TU_CLIENT_SECRET_SANDBOX
+PayPal__WebhookId=TU_WEBHOOK_ID_SANDBOX
 PayPal__BaseUrl=https://api-m.sandbox.paypal.com
 PayPal__Currency=USD
 PayPal__LocalCurrency=PEN
@@ -70,11 +96,11 @@ Antes de publicar el backend sobre una base existente, ejecutar `database/15_pag
 ## Prueba Sandbox
 
 1. Iniciar sesión como paciente y usar una cita futura con solicitud de confirmación.
-2. Confirmar asistencia y comprobar que el popup se abra automáticamente.
+2. Indicar **Sí, asistiré** y comprobar que el popup se abra, manteniendo la asistencia pendiente.
 3. Probar **Pagar con PayPal** con una cuenta Sandbox de tipo Personal; no usar una cuenta real.
 4. Repetir con otra cita usando **Pagar con tarjeta** y una tarjeta de prueba de PayPal Sandbox.
-5. Validar errores de campos, cancelación y un pago aprobado con número de comprobante.
+5. Validar que cancelar o cerrar mantenga la asistencia pendiente y que un pago aprobado genere comprobante y confirme la asistencia.
 6. Iniciar sesión como Caja (`70000002`) y abrir **Gestión de pagos**.
-7. Probar **Validar PayPal**, **Nuevo enlace** sobre un pago no completado y **Registrar efectivo** sobre otro pago pendiente.
+7. Probar **Nuevo enlace** y **Registrar efectivo**. **Reintentar validación** debe aparecer únicamente cuando la comprobación automática haya fallado.
 
 Si PayPal devuelve un error, la interfaz muestra una referencia segura cuando existe; el detalle técnico queda en los logs del backend sin exponer el secreto.

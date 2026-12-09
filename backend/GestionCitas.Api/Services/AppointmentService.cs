@@ -276,43 +276,65 @@ public class AppointmentService(
         if (appointment.AttendanceStatus != AttendanceConfirmationStatus.Pendiente)
             return (null, "Ya registraste una respuesta de asistencia para esta cita.");
 
-        AttendanceConfirmationStatus status;
-        if (string.Equals(response, "Confirmada", StringComparison.OrdinalIgnoreCase))
-            status = AttendanceConfirmationStatus.Confirmada;
-        else if (string.Equals(response, "NoAsistira", StringComparison.OrdinalIgnoreCase))
-            status = AttendanceConfirmationStatus.NoAsistira;
-        else
+        var wantsToAttend = string.Equals(response, "Confirmada", StringComparison.OrdinalIgnoreCase);
+        var willNotAttend = string.Equals(response, "NoAsistira", StringComparison.OrdinalIgnoreCase);
+        if (!wantsToAttend && !willNotAttend)
             return (null, "La respuesta de asistencia no es válida.");
 
         var now = PeruClock.Now;
-        appointment.AttendanceStatus = status;
-        appointment.AttendanceRespondedAt = now;
         appointment.UpdatedAt = now;
 
-        if (status == AttendanceConfirmationStatus.Confirmada && appointment.Payment is null)
+        if (wantsToAttend)
         {
-            var payment = new Payment
+            if (appointment.Payment is null)
             {
-                AppointmentId = appointment.Id,
-                Amount = appointment.Slot.Professional.Specialty.Price,
-                Currency = paymentSettings.LocalCurrency.ToUpperInvariant()
-            };
-            appointment.Payment = payment;
-            db.Payments.Add(payment);
-        }
+                var payment = new Payment
+                {
+                    AppointmentId = appointment.Id,
+                    Amount = appointment.Slot.Professional.Specialty.Price,
+                    Currency = paymentSettings.LocalCurrency.ToUpperInvariant()
+                };
+                appointment.Payment = payment;
+                db.Payments.Add(payment);
 
-        db.AppointmentAuditLogs.Add(new AppointmentAuditLog
+                db.AppointmentAuditLogs.Add(new AppointmentAuditLog
+                {
+                    Appointment = appointment,
+                    PatientId = appointment.PatientId,
+                    EventType = "AttendancePaymentStarted",
+                    PreviousSlotId = appointment.SlotId,
+                    Details = $"El paciente inició el pago para confirmar la asistencia a la cita {appointment.Code}."
+                });
+            }
+        }
+        else
         {
-            Appointment = appointment,
-            PatientId = appointment.PatientId,
-            EventType = status == AttendanceConfirmationStatus.Confirmada
-                ? "AttendanceConfirmed"
-                : "AttendanceDeclined",
-            PreviousSlotId = appointment.SlotId,
-            Details = status == AttendanceConfirmationStatus.Confirmada
-                ? $"El paciente confirmó asistencia a la cita {appointment.Code}."
-                : $"El paciente indicó que no asistirá a la cita {appointment.Code}."
-        });
+            if (appointment.Payment is not null)
+            {
+                foreach (var attempt in appointment.Payment.Attempts
+                             .Where(x => x.Status == PaymentAttemptStatus.Creado))
+                {
+                    attempt.Status = PaymentAttemptStatus.Cancelado;
+                    attempt.CompletedAt = now;
+                    attempt.FailureReason = "El paciente indicó que no asistirá a la cita.";
+                }
+
+                appointment.Payment.Status = PaymentStatus.Fallido;
+                appointment.Payment.FailureReason = "El paciente indicó que no asistirá a la cita.";
+                appointment.Payment.UpdatedAt = now;
+            }
+
+            appointment.AttendanceStatus = AttendanceConfirmationStatus.NoAsistira;
+            appointment.AttendanceRespondedAt = now;
+            db.AppointmentAuditLogs.Add(new AppointmentAuditLog
+            {
+                Appointment = appointment,
+                PatientId = appointment.PatientId,
+                EventType = "AttendanceDeclined",
+                PreviousSlotId = appointment.SlotId,
+                Details = $"El paciente indicó que no asistirá a la cita {appointment.Code}."
+            });
+        }
 
         await db.SaveChangesAsync();
         return (await WithPolicyAsync(appointment, appointment.Slot), null);

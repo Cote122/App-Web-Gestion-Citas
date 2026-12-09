@@ -27,7 +27,7 @@
   </section>
 
   <section class="quick" *ngIf="current.role === 'Caja'">
-    <a class="card" routerLink="/app/cashier/payments"><b>Gestión de pagos</b><span>Valida PayPal, genera nuevos enlaces y registra pagos en efectivo.</span></a>
+    <a class="card" routerLink="/app/cashier/payments"><b>Gestión de pagos</b><span>Supervisa PayPal, genera enlaces y registra pagos en efectivo.</span></a>
   </section>
 
   <section class="card" *ngIf="current.role !== 'Paciente' && current.role !== 'Administrador' && current.role !== 'Profesional' && current.role !== 'Caja'">
