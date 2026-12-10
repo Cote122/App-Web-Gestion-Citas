@@ -1,0 +1,13 @@
+.paypal-result { max-width: 640px; margin: 30px auto; text-align: center; padding: 34px; }
+.paypal-result h2 { color: var(--primary-dark); margin: 12px 0 8px; }
+.paypal-result p { color: var(--muted); line-height: 1.55; }
+.paypal-mark { width: 62px; height: 62px; margin: 0 auto 16px; border-radius: 18px; display: grid; place-items: center; background: #003087; color: white; font: 900 34px Arial; box-shadow: inset -13px 0 #0070ba; }
+.result-badge { display: inline-block; border-radius: 999px; padding: 7px 12px; font-weight: 800; font-size: 12px; }
+.result-badge.paid { background: #eaf7ef; color: var(--success); }
+.result-badge.cancelled { background: #fff6df; color: #8a5a00; }
+.result-badge.failed { background: #fff0f0; color: #b42318; }
+dl { margin: 22px auto; display: grid; gap: 8px; max-width: 430px; text-align: left; }
+dl div { display: flex; justify-content: space-between; gap: 15px; border-bottom: 1px solid var(--line); padding: 10px; }
+dt { color: var(--muted); }
+dd { margin: 0; color: var(--primary-dark); font-weight: 800; }
+@media (max-width: 520px) { .paypal-result { padding: 24px 16px; } dl div { display: grid; } }

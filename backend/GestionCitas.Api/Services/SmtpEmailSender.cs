@@ -17,6 +17,16 @@ public class SmtpEmailSender(IOptions<EmailSettings> options)
         string body,
         CancellationToken cancellationToken = default)
     {
+        await SendAsync(recipientEmail, subject, body, false, cancellationToken);
+    }
+
+    public async Task SendAsync(
+        string recipientEmail,
+        string subject,
+        string body,
+        bool isHtml,
+        CancellationToken cancellationToken = default)
+    {
         ValidateConfiguration();
 
         var destination = string.IsNullOrWhiteSpace(settings.TestRecipientOverride)
@@ -34,7 +44,7 @@ public class SmtpEmailSender(IOptions<EmailSettings> options)
         message.To.Add(recipient);
         message.Subject = subject;
 
-        message.Body = new TextPart("plain")
+        message.Body = new TextPart(isHtml ? "html" : "plain")
         {
             Text = body
         };

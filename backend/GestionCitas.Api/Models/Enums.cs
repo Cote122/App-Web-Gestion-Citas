@@ -35,3 +35,42 @@ public enum AppointmentChangeRequestStatus
     Aprobada,
     Rechazada
 }
+
+public enum PaymentStatus
+{
+    Pendiente,
+    EnProceso,
+    Pagado,
+    Fallido
+}
+
+public enum PaymentMethod
+{
+    Pendiente,
+    PayPal,
+    Efectivo
+}
+
+public enum PaymentChannel
+{
+    Pendiente,
+    PayPal,
+    Tarjeta,
+    Efectivo
+}
+
+public enum PaymentAttemptStatus
+{
+    Creado,
+    Capturado,
+    Fallido,
+    Cancelado,
+    Reemplazado
+}
+
+public enum PaymentRefundStatus
+{
+    Pendiente,
+    Completado,
+    Fallido
+}

@@ -6,12 +6,17 @@ using GestionCitas.Api.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Options;
+using GestionCitas.Api.Services.Payments;
 
 namespace GestionCitas.Api.Services;
 
-public class AppointmentService(AppDbContext db, IOptions<AppointmentPolicyOptions>? options = null)
+public class AppointmentService(
+    AppDbContext db,
+    IOptions<AppointmentPolicyOptions>? options = null,
+    IOptions<PayPalOptions>? payPalOptions = null)
 {
     private readonly PatientReschedulingPolicy policy = new(db, options ?? Options.Create(new AppointmentPolicyOptions()));
+    private readonly PayPalOptions paymentSettings = payPalOptions?.Value ?? new PayPalOptions();
     public async Task<(AppointmentDto? Appointment, string? Error)> CreateAsync(Guid patientId, Guid slotId)
     {
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
@@ -61,6 +66,8 @@ public class AppointmentService(AppDbContext db, IOptions<AppointmentPolicyOptio
             .Include(x => x.Slot)
                 .ThenInclude(x => x.Professional)
                 .ThenInclude(x => x.Specialty)
+            .Include(x => x.Payment)
+                .ThenInclude(x => x!.Attempts)
             .OrderByDescending(x => x.Slot.StartAt)
             .ToListAsync();
 
@@ -143,6 +150,8 @@ public class AppointmentService(AppDbContext db, IOptions<AppointmentPolicyOptio
             .Include(x => x.Slot)
                 .ThenInclude(x => x.Professional)
                 .ThenInclude(x => x.Specialty)
+            .Include(x => x.Payment)
+                .ThenInclude(x => x!.Attempts)
             .FirstOrDefaultAsync(x => x.Id == appointmentId && x.PatientId == patientId);
 
         if (current is null) return (null, "Cita no encontrada.");
@@ -188,9 +197,19 @@ public class AppointmentService(AppDbContext db, IOptions<AppointmentPolicyOptio
             PatientId = patientId,
             SlotId = newSlot.Id,
             Status = AppointmentStatus.Confirmada,
-            PreviousAppointmentId = current.Id
+            PreviousAppointmentId = current.Id,
+            AttendanceStatus = current.AttendanceStatus,
+            AttendanceRequestedAt = current.AttendanceRequestedAt,
+            AttendanceRespondedAt = current.AttendanceRespondedAt
         };
         db.Appointments.Add(replacement);
+
+        if (current.Payment is not null)
+        {
+            current.Payment.AppointmentId = replacement.Id;
+            current.Payment.Appointment = replacement;
+            replacement.Payment = current.Payment;
+        }
 
         db.AppointmentAuditLogs.Add(new AppointmentAuditLog
         {
@@ -243,6 +262,8 @@ public class AppointmentService(AppDbContext db, IOptions<AppointmentPolicyOptio
             .Include(x => x.Slot)
                 .ThenInclude(x => x.Professional)
                 .ThenInclude(x => x.Specialty)
+            .Include(x => x.Payment)
+                .ThenInclude(x => x!.Attempts)
             .FirstOrDefaultAsync(x => x.Id == appointmentId && x.PatientId == patientId);
 
         if (appointment is null)
@@ -252,37 +273,68 @@ public class AppointmentService(AppDbContext db, IOptions<AppointmentPolicyOptio
             appointment.Slot.StartAt <= DateTimeOffset.UtcNow)
             return (null, "Esta cita ya no admite confirmación de asistencia.");
 
-        if (appointment.AttendanceRequestedAt is null)
-            return (null, "Aún no se ha solicitado confirmación de asistencia para esta cita.");
-
         if (appointment.AttendanceStatus != AttendanceConfirmationStatus.Pendiente)
             return (null, "Ya registraste una respuesta de asistencia para esta cita.");
 
-        AttendanceConfirmationStatus status;
-        if (string.Equals(response, "Confirmada", StringComparison.OrdinalIgnoreCase))
-            status = AttendanceConfirmationStatus.Confirmada;
-        else if (string.Equals(response, "NoAsistira", StringComparison.OrdinalIgnoreCase))
-            status = AttendanceConfirmationStatus.NoAsistira;
-        else
+        var wantsToAttend = string.Equals(response, "Confirmada", StringComparison.OrdinalIgnoreCase);
+        var willNotAttend = string.Equals(response, "NoAsistira", StringComparison.OrdinalIgnoreCase);
+        if (!wantsToAttend && !willNotAttend)
             return (null, "La respuesta de asistencia no es válida.");
 
         var now = PeruClock.Now;
-        appointment.AttendanceStatus = status;
-        appointment.AttendanceRespondedAt = now;
         appointment.UpdatedAt = now;
 
-        db.AppointmentAuditLogs.Add(new AppointmentAuditLog
+        if (wantsToAttend)
         {
-            Appointment = appointment,
-            PatientId = appointment.PatientId,
-            EventType = status == AttendanceConfirmationStatus.Confirmada
-                ? "AttendanceConfirmed"
-                : "AttendanceDeclined",
-            PreviousSlotId = appointment.SlotId,
-            Details = status == AttendanceConfirmationStatus.Confirmada
-                ? $"El paciente confirmó asistencia a la cita {appointment.Code}."
-                : $"El paciente indicó que no asistirá a la cita {appointment.Code}."
-        });
+            if (appointment.Payment is null)
+            {
+                var payment = new Payment
+                {
+                    AppointmentId = appointment.Id,
+                    Amount = appointment.Slot.Professional.Specialty.Price,
+                    Currency = paymentSettings.LocalCurrency.ToUpperInvariant()
+                };
+                appointment.Payment = payment;
+                db.Payments.Add(payment);
+
+                db.AppointmentAuditLogs.Add(new AppointmentAuditLog
+                {
+                    Appointment = appointment,
+                    PatientId = appointment.PatientId,
+                    EventType = "AttendancePaymentStarted",
+                    PreviousSlotId = appointment.SlotId,
+                    Details = $"El paciente inició el pago para confirmar la asistencia a la cita {appointment.Code}."
+                });
+            }
+        }
+        else
+        {
+            if (appointment.Payment is not null)
+            {
+                foreach (var attempt in appointment.Payment.Attempts
+                             .Where(x => x.Status == PaymentAttemptStatus.Creado))
+                {
+                    attempt.Status = PaymentAttemptStatus.Cancelado;
+                    attempt.CompletedAt = now;
+                    attempt.FailureReason = "El paciente indicó que no asistirá a la cita.";
+                }
+
+                appointment.Payment.Status = PaymentStatus.Fallido;
+                appointment.Payment.FailureReason = "El paciente indicó que no asistirá a la cita.";
+                appointment.Payment.UpdatedAt = now;
+            }
+
+            appointment.AttendanceStatus = AttendanceConfirmationStatus.NoAsistira;
+            appointment.AttendanceRespondedAt = now;
+            db.AppointmentAuditLogs.Add(new AppointmentAuditLog
+            {
+                Appointment = appointment,
+                PatientId = appointment.PatientId,
+                EventType = "AttendanceDeclined",
+                PreviousSlotId = appointment.SlotId,
+                Details = $"El paciente indicó que no asistirá a la cita {appointment.Code}."
+            });
+        }
 
         await db.SaveChangesAsync();
         return (await WithPolicyAsync(appointment, appointment.Slot), null);
@@ -351,7 +403,7 @@ public class AppointmentService(AppDbContext db, IOptions<AppointmentPolicyOptio
     private static string GenerateCode() =>
         $"CIT-{PeruClock.Now:yyyy}-{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}";
 
-    private static AppointmentDto ToDto(Appointment appointment, AvailabilitySlot slot) =>
+    private AppointmentDto ToDto(Appointment appointment, AvailabilitySlot slot) =>
         new(
             appointment.Id,
             appointment.Code,
@@ -366,6 +418,7 @@ public class AppointmentService(AppDbContext db, IOptions<AppointmentPolicyOptio
             slot.Professional.Specialty.Price,
             appointment.AttendanceStatus.ToString(),
             appointment.AttendanceRequestedAt,
-            appointment.AttendanceRespondedAt);
+            appointment.AttendanceRespondedAt,
+            appointment.Payment is null ? null : PaymentService.ToSummary(appointment.Payment, paymentSettings));
 }
 

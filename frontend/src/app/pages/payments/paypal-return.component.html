@@ -1,0 +1,33 @@
+<section class="card paypal-result">
+  <div class="paypal-mark">P</div>
+
+  <ng-container *ngIf="loading">
+    <h2>Validando el pago</h2>
+    <p>Estamos consultando la operación con PayPal Sandbox. No cierres esta pantalla.</p>
+  </ng-container>
+
+  <ng-container *ngIf="!loading && payment?.status === 'Pagado'">
+    <span class="result-badge paid">Pago confirmado</span>
+    <h2>Tu pago se registró correctamente</h2>
+    <p>El pago quedó vinculado a tu cita y Caja ya puede visualizarlo.</p>
+    <dl>
+      <div><dt>Monto</dt><dd>{{ payment?.currency }} {{ payment?.amount | number:'1.2-2' }}</dd></div>
+      <div><dt>Comprobante</dt><dd>{{ payment?.receiptNumber }}</dd></div>
+      <div><dt>Método</dt><dd>PayPal Sandbox</dd></div>
+    </dl>
+  </ng-container>
+
+  <ng-container *ngIf="!loading && cancelled && payment?.status !== 'Pagado'">
+    <span class="result-badge cancelled">Pago cancelado</span>
+    <h2>No se realizó ningún cobro</h2>
+    <p>Puedes volver a Mis citas para generar un nuevo enlace o solicitar apoyo a Caja.</p>
+  </ng-container>
+
+  <ng-container *ngIf="!loading && message">
+    <span class="result-badge failed">No se pudo confirmar</span>
+    <h2>Revisa el pago con Caja</h2>
+    <p>{{ message }}</p>
+  </ng-container>
+
+  <a *ngIf="!loading" class="btn btn-primary" routerLink="/app/appointments">Volver a Mis citas</a>
+</section>

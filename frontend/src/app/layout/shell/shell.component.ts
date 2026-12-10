@@ -18,6 +18,7 @@ export class ShellComponent implements OnInit, OnDestroy {
   readonly isPatient = computed(() => this.user()?.role === 'Paciente');
   readonly isAdmin = computed(() => this.user()?.role === 'Administrador');
   readonly isProfessional = computed(() => this.user()?.role === 'Profesional');
+  readonly isCashier = computed(() => this.user()?.role === 'Caja');
   readonly warningSeconds = SESSION_IDLE_CONFIG.warningSeconds;
   menuOpen = false;
 

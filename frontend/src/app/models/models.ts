@@ -171,6 +171,160 @@ export interface CreateAbsenceResponse {
 
 export type AttendanceStatus = 'Pendiente' | 'Confirmada' | 'NoAsistira';
 
+export type PaymentStatus = 'Pendiente' | 'EnProceso' | 'Pagado' | 'Fallido';
+export type PaymentMethod = 'Pendiente' | 'PayPal' | 'Efectivo';
+export type PaymentChannel = 'Pendiente' | 'PayPal' | 'Tarjeta' | 'Efectivo';
+
+export interface PaymentSummary {
+  id: string;
+  status: PaymentStatus;
+  method: PaymentMethod;
+  channel: PaymentChannel;
+  amount: number;
+  currency: string;
+  payPalAmount: number;
+  payPalCurrency: string;
+  exchangeRate: number;
+  approvalUrl?: string | null;
+  receiptNumber?: string | null;
+  failureReason?: string | null;
+  paidAt?: string | null;
+  canPay: boolean;
+}
+
+export interface PayPalLink {
+  paymentId: string;
+  orderId: string;
+  approvalUrl: string;
+  status: PaymentStatus;
+  amount: number;
+  currency: string;
+}
+
+export interface PayPalOrder {
+  paymentId: string;
+  orderId: string;
+  status: PaymentStatus;
+  amount: number;
+  currency: string;
+}
+
+export interface PayPalCheckoutConfiguration {
+  clientToken: string;
+  currency: string;
+  exchangeRate: number;
+  isSandbox: boolean;
+}
+
+export interface CashierPayment {
+  id: string;
+  appointmentId: string;
+  appointmentCode: string;
+  patient: string;
+  patientDni: string;
+  patientEmail: string;
+  specialty: string;
+  professional: string;
+  startAt: string;
+  amount: number;
+  currency: string;
+  payPalAmount: number;
+  payPalCurrency: string;
+  exchangeRate: number;
+  status: PaymentStatus;
+  method: PaymentMethod;
+  channel: PaymentChannel;
+  providerOrderId?: string | null;
+  approvalUrl?: string | null;
+  receiptNumber?: string | null;
+  failureReason?: string | null;
+  paidAt?: string | null;
+  refundStatus?: 'Pendiente' | 'Completado' | 'Fallido' | null;
+  refundNumber?: string | null;
+  refundReason?: string | null;
+  refundFailureReason?: string | null;
+  refundedAt?: string | null;
+}
+
+export interface CashierDailySummary {
+  date: string;
+  currency: string;
+  paymentsCount: number;
+  clinicTotal: number;
+  cashTotal: number;
+  ownCashTotal: number;
+  payPalTotal: number;
+  cardTotal: number;
+  refundTotal: number;
+  netTotal: number;
+  cashRefundTotal: number;
+}
+
+export interface PaymentChannelSummary {
+  channel: PaymentChannel;
+  paymentsCount: number;
+  total: number;
+  refundTotal: number;
+  netTotal: number;
+}
+
+export interface DailyRevenue {
+  date: string;
+  paymentsCount: number;
+  total: number;
+  cashTotal: number;
+  payPalTotal: number;
+  cardTotal: number;
+  refundTotal: number;
+  netTotal: number;
+}
+
+export interface CashierRevenue {
+  cashierId: string;
+  cashier: string;
+  paymentsCount: number;
+  cashTotal: number;
+  refundsCount: number;
+  cashRefundTotal: number;
+  cashNetTotal: number;
+}
+
+export interface PaymentRefundHistory {
+  refundId: string;
+  refundNumber: string;
+  paymentId: string;
+  receiptNumber?: string | null;
+  appointmentId: string;
+  appointmentCode: string;
+  patient: string;
+  patientDni: string;
+  amount: number;
+  currency: string;
+  channel: PaymentChannel;
+  status: 'Pendiente' | 'Completado' | 'Fallido';
+  reason: string;
+  failureReason?: string | null;
+  providerRefundId?: string | null;
+  cashierId: string;
+  cashier: string;
+  requestedAt: string;
+  completedAt?: string | null;
+}
+
+export interface AdminPaymentReport {
+  from: string;
+  to: string;
+  currency: string;
+  paymentsCount: number;
+  total: number;
+  refundTotal: number;
+  netTotal: number;
+  byChannel: PaymentChannelSummary[];
+  byDay: DailyRevenue[];
+  cashByCashier: CashierRevenue[];
+  refunds: PaymentRefundHistory[];
+}
+
 export interface Appointment {
   rescheduling: { maximum: number; used: number; remaining: number; canReschedule: boolean; historyComplete: boolean } | null;
   id: string;
@@ -188,6 +342,7 @@ export interface Appointment {
   attendanceStatus: AttendanceStatus;
   attendanceRequestedAt?: string | null;
   attendanceRespondedAt?: string | null;
+  payment?: PaymentSummary | null;
 }
 
 export interface ProfessionalPatient {
