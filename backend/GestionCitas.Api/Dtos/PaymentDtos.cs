@@ -38,7 +38,12 @@ public record CashierPaymentDto(
     string? ApprovalUrl,
     string? ReceiptNumber,
     string? FailureReason,
-    DateTimeOffset? PaidAt);
+    DateTimeOffset? PaidAt,
+    string? RefundStatus,
+    string? RefundNumber,
+    string? RefundReason,
+    string? RefundFailureReason,
+    DateTimeOffset? RefundedAt);
 
 public record PayPalLinkDto(
     Guid PaymentId,
@@ -66,3 +71,5 @@ public record CreatePayPalOrderRequest(string? Channel);
 public record RegisterCashPaymentRequest(string? Notes);
 
 public record ResendPaymentReceiptRequest(string? Email);
+
+public record RefundPaymentRequest(string? Reason);

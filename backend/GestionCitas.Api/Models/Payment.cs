@@ -36,6 +36,7 @@ public class Payment
     public DateTimeOffset? PaidAt { get; set; }
 
     public ICollection<PaymentAttempt> Attempts { get; set; } = [];
+    public PaymentRefund? Refund { get; set; }
 }
 
 public class PaymentAttempt
@@ -70,5 +71,32 @@ public class PaymentAttempt
     public string? FailureReason { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; } = PeruClock.Now;
+    public DateTimeOffset? CompletedAt { get; set; }
+}
+
+public class PaymentRefund
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid PaymentId { get; set; }
+    public Payment Payment { get; set; } = null!;
+
+    [MaxLength(40)]
+    public string RefundNumber { get; set; } = string.Empty;
+    public decimal Amount { get; set; }
+    [MaxLength(3)]
+    public string Currency { get; set; } = "PEN";
+    public decimal? ProviderAmount { get; set; }
+    [MaxLength(3)]
+    public string? ProviderCurrency { get; set; }
+    [MaxLength(64)]
+    public string? ProviderRefundId { get; set; }
+    public PaymentRefundStatus Status { get; set; } = PaymentRefundStatus.Pendiente;
+    [MaxLength(500)]
+    public string Reason { get; set; } = string.Empty;
+    [MaxLength(500)]
+    public string? FailureReason { get; set; }
+    public Guid RequestedByCashierId { get; set; }
+    public User RequestedByCashier { get; set; } = null!;
+    public DateTimeOffset RequestedAt { get; set; } = PeruClock.Now;
     public DateTimeOffset? CompletedAt { get; set; }
 }

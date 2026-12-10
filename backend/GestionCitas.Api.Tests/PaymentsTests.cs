@@ -245,6 +245,47 @@ public class PaymentsTests
     }
 
     [Fact]
+    public async Task CashierCanRefundPayPalPayment_AndAttendanceAndEmailAreUpdated()
+    {
+        await using var db = Memory(Guid.NewGuid().ToString());
+        var data = TestAppointments.Seed(db);
+        var cashier = new User
+        {
+            Dni = "70000006", Email = "cashier-refund@example.test", FullName = "Caja Extornos",
+            Role = "Caja", PasswordHash = "test"
+        };
+        var appointment = await db.Appointments
+            .Include(x => x.Slot).ThenInclude(x => x.Professional).ThenInclude(x => x.Specialty)
+            .SingleAsync(x => x.Id == data.AppointmentId);
+        appointment.Payment = new Payment { Amount = 25m, Currency = "PEN" };
+        db.Users.Add(cashier);
+        await db.SaveChangesAsync();
+
+        var service = Service(db, new FakePayPalGateway(7.14m, "USD"));
+        await service.CreatePatientPayPalOrderAsync(data.PatientId, data.AppointmentId, PaymentChannel.Tarjeta);
+        await service.CapturePatientPayPalAsync(data.PatientId, "ORDER-TEST");
+        var result = await service.RefundPaymentAsync(
+            appointment.Payment.Id, cashier.Id, "Urgencia del paciente");
+
+        Assert.Null(result.Error);
+        Assert.Equal("Completado", result.Payment?.RefundStatus);
+        Assert.StartsWith("EXT-", result.Payment?.RefundNumber);
+        Assert.Equal(AttendanceConfirmationStatus.NoAsistira, appointment.AttendanceStatus);
+        var refund = await db.PaymentRefunds.SingleAsync();
+        Assert.Equal("REFUND-TEST", refund.ProviderRefundId);
+        Assert.Equal(7.14m, refund.ProviderAmount);
+        Assert.Equal("USD", refund.ProviderCurrency);
+        Assert.Contains("Urgencia del paciente", (await db.NotificationOutbox.SingleAsync(
+            x => x.Type == "PaymentRefundConfirmation")).Body);
+        Assert.Single(await db.AppointmentAuditLogs.Where(x => x.EventType == "PaymentRefunded").ToListAsync());
+
+        var duplicate = await service.RefundPaymentAsync(
+            appointment.Payment.Id, cashier.Id, "Otro motivo");
+        Assert.Equal("Este pago ya fue extornado.", duplicate.Error);
+        Assert.Single(await db.PaymentRefunds.ToListAsync());
+    }
+
+    [Fact]
     public async Task Reports_SeparateCashPayPalAndCard_AndCalculateOwnCash()
     {
         await using var db = Memory(Guid.NewGuid().ToString());
@@ -260,8 +301,21 @@ public class PaymentsTests
             PaymentReportService.Today.ToDateTime(new TimeOnly(10, 0)),
             TimeSpan.FromHours(-5));
         db.Users.Add(cashier);
+        var cashPayment = PaidPayment(40m, PaymentChannel.Efectivo, paidAt, cashier.Id);
+        cashPayment.Refund = new PaymentRefund
+        {
+            Payment = cashPayment,
+            RefundNumber = "EXT-TEST-0001",
+            Amount = 40m,
+            Currency = "PEN",
+            Status = PaymentRefundStatus.Completado,
+            Reason = "Prueba de reporte",
+            RequestedByCashier = cashier,
+            RequestedByCashierId = cashier.Id,
+            CompletedAt = paidAt
+        };
         db.Payments.AddRange(
-            PaidPayment(40m, PaymentChannel.Efectivo, paidAt, cashier.Id),
+            cashPayment,
             PaidPayment(25m, PaymentChannel.PayPal, paidAt),
             PaidPayment(35m, PaymentChannel.Tarjeta, paidAt));
         await db.SaveChangesAsync();
@@ -272,10 +326,14 @@ public class PaymentsTests
             PaymentReportService.Today, PaymentReportService.Today);
 
         Assert.Equal(100m, cashierSummary.ClinicTotal);
-        Assert.Equal(40m, cashierSummary.OwnCashTotal);
+        Assert.Equal(0m, cashierSummary.OwnCashTotal);
+        Assert.Equal(40m, cashierSummary.RefundTotal);
+        Assert.Equal(60m, cashierSummary.NetTotal);
         Assert.Equal(25m, cashierSummary.PayPalTotal);
         Assert.Equal(35m, cashierSummary.CardTotal);
         Assert.Equal(100m, adminReport.Total);
+        Assert.Equal(40m, adminReport.RefundTotal);
+        Assert.Equal(60m, adminReport.NetTotal);
         Assert.Equal(3, adminReport.PaymentsCount);
         Assert.Single(adminReport.CashByCashier);
     }
@@ -356,6 +414,12 @@ public class PaymentsTests
             string orderId,
             CancellationToken cancellationToken = default) =>
             CaptureOrderAsync(orderId, string.Empty, cancellationToken);
+
+        public Task<PayPalRefundResult> RefundCaptureAsync(
+            string captureId,
+            string idempotencyKey,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(new PayPalRefundResult("REFUND-TEST", "COMPLETED", amount, currency));
 
         public Task<bool> VerifyWebhookSignatureAsync(
             PayPalWebhookHeaders headers,

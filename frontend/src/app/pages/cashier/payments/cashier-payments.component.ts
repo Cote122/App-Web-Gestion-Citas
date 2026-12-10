@@ -29,6 +29,8 @@ export class CashierPaymentsComponent implements OnInit {
   cashNotes = '';
   receiptPayment?: CashierPayment;
   receiptEmail = '';
+  refundPayment?: CashierPayment;
+  refundReason = '';
   alertTitle = '';
   alertMessage = '';
 
@@ -143,6 +145,36 @@ export class CashierPaymentsComponent implements OnInit {
       });
   }
 
+  requestRefund(item: CashierPayment): void {
+    this.refundPayment = item;
+    this.refundReason = item.refundReason ?? '';
+  }
+
+  confirmRefund(): void {
+    if (!this.refundPayment || !this.refundReason.trim()) return;
+    const id = this.refundPayment.id;
+    this.processingId = id;
+    this.api.cashierRefundPayment(id, this.refundReason.trim())
+      .pipe(finalize(() => this.processingId = ''))
+      .subscribe({
+        next: payment => {
+          this.refundPayment = undefined;
+          this.showAlert(
+            payment.refundStatus === 'Completado' ? 'Extorno completado' : 'Extorno en proceso',
+            payment.refundStatus === 'Completado'
+              ? `Se registró la devolución ${payment.refundNumber} y se enviará la constancia por correo.`
+              : 'PayPal está procesando la devolución. El estado se actualizará automáticamente.'
+          );
+          this.load();
+        },
+        error: error => {
+          this.refundPayment = undefined;
+          this.showAlert('No se pudo completar el extorno', error?.error?.message ?? 'Intenta nuevamente.');
+          this.load();
+        }
+      });
+  }
+
   async copyLink(): Promise<void> {
     if (!this.generatedLink) return;
     try {
@@ -154,6 +186,8 @@ export class CashierPaymentsComponent implements OnInit {
   }
 
   statusLabel(item: CashierPayment): string {
+    if (item.refundStatus === 'Completado') return 'Reembolsado';
+    if (item.refundStatus === 'Pendiente') return 'Extorno en proceso';
     switch (item.status) {
       case 'Pagado': return 'Pagado';
       case 'EnProceso': return 'En proceso';
@@ -163,6 +197,8 @@ export class CashierPaymentsComponent implements OnInit {
   }
 
   statusClass(item: CashierPayment): string {
+    if (item.refundStatus === 'Completado') return 'refunded';
+    if (item.refundStatus === 'Pendiente') return 'processing';
     switch (item.status) {
       case 'Pagado': return 'paid';
       case 'Fallido': return 'failed';

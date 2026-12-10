@@ -8,12 +8,17 @@ public record CashierDailySummaryDto(
     decimal CashTotal,
     decimal OwnCashTotal,
     decimal PayPalTotal,
-    decimal CardTotal);
+    decimal CardTotal,
+    decimal RefundTotal,
+    decimal NetTotal,
+    decimal CashRefundTotal);
 
 public record PaymentChannelSummaryDto(
     string Channel,
     int PaymentsCount,
-    decimal Total);
+    decimal Total,
+    decimal RefundTotal,
+    decimal NetTotal);
 
 public record DailyRevenueDto(
     DateOnly Date,
@@ -21,13 +26,18 @@ public record DailyRevenueDto(
     decimal Total,
     decimal CashTotal,
     decimal PayPalTotal,
-    decimal CardTotal);
+    decimal CardTotal,
+    decimal RefundTotal,
+    decimal NetTotal);
 
 public record CashierRevenueDto(
     Guid CashierId,
     string Cashier,
     int PaymentsCount,
-    decimal CashTotal);
+    decimal CashTotal,
+    int RefundsCount,
+    decimal CashRefundTotal,
+    decimal CashNetTotal);
 
 public record AdminPaymentReportDto(
     DateOnly From,
@@ -35,6 +45,8 @@ public record AdminPaymentReportDto(
     string Currency,
     int PaymentsCount,
     decimal Total,
+    decimal RefundTotal,
+    decimal NetTotal,
     IReadOnlyList<PaymentChannelSummaryDto> ByChannel,
     IReadOnlyList<DailyRevenueDto> ByDay,
     IReadOnlyList<CashierRevenueDto> CashByCashier);

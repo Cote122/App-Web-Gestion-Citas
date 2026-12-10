@@ -121,6 +121,35 @@ public class PayPalGateway(
         return await SendOrderRequestAsync(request, cancellationToken);
     }
 
+    public async Task<PayPalRefundResult> RefundCaptureAsync(
+        string captureId,
+        string idempotencyKey,
+        CancellationToken cancellationToken = default)
+    {
+        using var request = await AuthorizedRequestAsync(
+            HttpMethod.Post,
+            $"/v2/payments/captures/{Uri.EscapeDataString(captureId)}/refund",
+            cancellationToken);
+        request.Headers.Add("PayPal-Request-Id", idempotencyKey);
+        request.Headers.Add("Prefer", "return=representation");
+        request.Content = JsonContent.Create(new { });
+
+        using var response = await http.SendAsync(request, cancellationToken);
+        var json = await response.Content.ReadAsStringAsync(cancellationToken);
+        if (!response.IsSuccessStatusCode)
+            throw BuildException(response, json, "PayPal no pudo procesar la devolución.");
+
+        var refund = JsonSerializer.Deserialize<RefundResponse>(json, JsonOptions)
+            ?? throw new PayPalGatewayException("PayPal devolvió una respuesta vacía al solicitar la devolución.");
+        decimal? amount = decimal.TryParse(refund.Amount?.Value, NumberStyles.Number,
+            CultureInfo.InvariantCulture, out var parsed) ? parsed : null;
+        return new PayPalRefundResult(
+            refund.Id ?? string.Empty,
+            refund.Status ?? string.Empty,
+            amount,
+            refund.Amount?.CurrencyCode);
+    }
+
     public async Task<bool> VerifyWebhookSignatureAsync(
         PayPalWebhookHeaders headers,
         string webhookEventJson,
@@ -312,6 +341,13 @@ public class PayPalGateway(
         public string? CurrencyCode { get; set; }
 
         public string? Value { get; set; }
+    }
+
+    private sealed class RefundResponse
+    {
+        public string? Id { get; set; }
+        public string? Status { get; set; }
+        public Money? Amount { get; set; }
     }
 
     private sealed class Link

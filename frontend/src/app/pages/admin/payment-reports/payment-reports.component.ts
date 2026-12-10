@@ -61,6 +61,14 @@ export class PaymentReportsComponent implements OnInit {
     return this.report?.byChannel.find(x => x.channel === channel)?.paymentsCount ?? 0;
   }
 
+  channelRefund(channel: PaymentChannel): number {
+    return this.report?.byChannel.find(x => x.channel === channel)?.refundTotal ?? 0;
+  }
+
+  channelNet(channel: PaymentChannel): number {
+    return this.report?.byChannel.find(x => x.channel === channel)?.netTotal ?? 0;
+  }
+
   formatDate(value: string): string {
     const [year, month, day] = value.split('-');
     return `${day}/${month}/${year}`;

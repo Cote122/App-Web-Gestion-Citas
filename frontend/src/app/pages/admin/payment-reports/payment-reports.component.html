@@ -2,7 +2,7 @@
   <div class="head">
     <div>
       <h2>Reporte de ingresos</h2>
-      <p>Consulta los pagos acreditados y su distribución por medio de cobro.</p>
+      <p>Consulta ingresos brutos, devoluciones e ingresos netos por medio de cobro.</p>
     </div>
     <button class="btn btn-secondary" type="button" (click)="load()" [disabled]="loading">Actualizar</button>
   </div>
@@ -27,10 +27,12 @@
     <p class="range">Período: <b>{{ formatDate(data.from) }}</b> al <b>{{ formatDate(data.to) }}</b></p>
 
     <section class="totals">
-      <article><small>Ingreso total</small><b>{{ data.currency }} {{ data.total | number:'1.2-2' }}</b><span>{{ data.paymentsCount }} pago(s)</span></article>
-      <article class="cash"><small>Efectivo</small><b>{{ data.currency }} {{ channelTotal('Efectivo') | number:'1.2-2' }}</b><span>{{ channelCount('Efectivo') }} operación(es)</span></article>
-      <article class="paypal"><small>Cuenta PayPal</small><b>{{ data.currency }} {{ channelTotal('PayPal') | number:'1.2-2' }}</b><span>{{ channelCount('PayPal') }} operación(es)</span></article>
-      <article class="card-total"><small>Tarjeta vía PayPal</small><b>{{ data.currency }} {{ channelTotal('Tarjeta') | number:'1.2-2' }}</b><span>{{ channelCount('Tarjeta') }} operación(es)</span></article>
+      <article><small>Ingreso bruto</small><b>{{ data.currency }} {{ data.total | number:'1.2-2' }}</b><span>{{ data.paymentsCount }} pago(s)</span></article>
+      <article class="refund"><small>Devoluciones</small><b>{{ data.currency }} {{ data.refundTotal | number:'1.2-2' }}</b><span>Extornos completados</span></article>
+      <article class="net"><small>Ingreso neto</small><b>{{ data.currency }} {{ data.netTotal | number:'1.2-2' }}</b><span>Bruto menos devoluciones</span></article>
+      <article class="cash"><small>Efectivo neto</small><b>{{ data.currency }} {{ channelNet('Efectivo') | number:'1.2-2' }}</b><span>Devuelto: {{ channelRefund('Efectivo') | number:'1.2-2' }}</span></article>
+      <article class="paypal"><small>Cuenta PayPal neto</small><b>{{ data.currency }} {{ channelNet('PayPal') | number:'1.2-2' }}</b><span>Devuelto: {{ channelRefund('PayPal') | number:'1.2-2' }}</span></article>
+      <article class="card-total"><small>Tarjeta neto</small><b>{{ data.currency }} {{ channelNet('Tarjeta') | number:'1.2-2' }}</b><span>Devuelto: {{ channelRefund('Tarjeta') | number:'1.2-2' }}</span></article>
     </section>
 
     <section class="report-grid">
@@ -38,12 +40,13 @@
         <h3>Ingresos por día</h3>
         <div class="table-wrap" *ngIf="data.byDay.length; else noDaily">
           <table>
-            <thead><tr><th>Fecha</th><th>Pagos</th><th>Efectivo</th><th>PayPal</th><th>Tarjeta</th><th>Total</th></tr></thead>
+            <thead><tr><th>Fecha</th><th>Pagos</th><th>Efectivo</th><th>PayPal</th><th>Tarjeta</th><th>Bruto</th><th>Devoluciones</th><th>Neto</th></tr></thead>
             <tbody>
               <tr *ngFor="let row of data.byDay">
                 <td>{{ formatDate(row.date) }}</td><td>{{ row.paymentsCount }}</td>
                 <td>{{ row.cashTotal | number:'1.2-2' }}</td><td>{{ row.payPalTotal | number:'1.2-2' }}</td>
-                <td>{{ row.cardTotal | number:'1.2-2' }}</td><td><b>{{ row.total | number:'1.2-2' }}</b></td>
+                <td>{{ row.cardTotal | number:'1.2-2' }}</td><td>{{ row.total | number:'1.2-2' }}</td>
+                <td>{{ row.refundTotal | number:'1.2-2' }}</td><td><b>{{ row.netTotal | number:'1.2-2' }}</b></td>
               </tr>
             </tbody>
           </table>
@@ -55,8 +58,8 @@
         <h3>Cuadre de efectivo por Caja</h3>
         <div class="table-wrap" *ngIf="data.cashByCashier.length; else noCash">
           <table>
-            <thead><tr><th>Usuario de Caja</th><th>Operaciones</th><th>Total efectivo</th></tr></thead>
-            <tbody><tr *ngFor="let row of data.cashByCashier"><td>{{ row.cashier }}</td><td>{{ row.paymentsCount }}</td><td><b>{{ data.currency }} {{ row.cashTotal | number:'1.2-2' }}</b></td></tr></tbody>
+            <thead><tr><th>Usuario de Caja</th><th>Cobros</th><th>Bruto</th><th>Extornos</th><th>Devuelto</th><th>Neto</th></tr></thead>
+            <tbody><tr *ngFor="let row of data.cashByCashier"><td>{{ row.cashier }}</td><td>{{ row.paymentsCount }}</td><td>{{ data.currency }} {{ row.cashTotal | number:'1.2-2' }}</td><td>{{ row.refundsCount }}</td><td>{{ row.cashRefundTotal | number:'1.2-2' }}</td><td><b>{{ data.currency }} {{ row.cashNetTotal | number:'1.2-2' }}</b></td></tr></tbody>
           </table>
         </div>
         <ng-template #noCash><p class="empty">No se registraron pagos en efectivo.</p></ng-template>

@@ -65,5 +65,18 @@ public class CashierPaymentsController(
             : Ok(new { message = "La constancia fue agregada a la cola de correos.", email });
     }
 
+    [HttpPost("{id:guid}/refund")]
+    public async Task<IActionResult> Refund(
+        Guid id,
+        RefundPaymentRequest request,
+        CancellationToken cancellationToken)
+    {
+        var (payment, error) = await payments.RefundPaymentAsync(
+            id, CurrentUserId(), request.Reason, cancellationToken);
+        return payment is null
+            ? BadRequest(new { message = error })
+            : error is null ? Ok(payment) : BadRequest(new { message = error, payment });
+    }
+
     private Guid CurrentUserId() => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 }

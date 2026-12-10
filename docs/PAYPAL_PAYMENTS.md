@@ -67,6 +67,7 @@ Suscribir estos eventos:
 - `PAYMENT.CAPTURE.COMPLETED`
 - `PAYMENT.CAPTURE.PENDING`
 - `PAYMENT.CAPTURE.DENIED`
+- `PAYMENT.CAPTURE.REFUNDED`
 
 `CHECKOUT.PAYMENT-APPROVAL.REVERSED` es opcional: el backend sabe procesarlo, pero no todas las aplicaciones Sandbox lo muestran en el selector. Los cuatro eventos anteriores son suficientes para la demostración.
 
@@ -92,7 +93,7 @@ Los dos guiones bajos representan los `:` de la configuración de ASP.NET Core. 
 
 ## Base de datos
 
-Antes de publicar el backend sobre una base existente, ejecutar `database/15_pagos_paypal_caja.sql`. El script crea o actualiza `Payments` y `PaymentAttempts`, conserva la información existente y agrega el canal `PayPal`, `Tarjeta` o `Efectivo` necesario para los reportes.
+Antes de publicar el backend sobre una base existente, ejecutar `database/15_pagos_paypal_caja.sql`. El script crea o actualiza `Payments`, `PaymentAttempts` y `PaymentRefunds`, conserva la información existente y agrega el canal `PayPal`, `Tarjeta` o `Efectivo` necesario para los reportes.
 
 ## Cuadre de Caja y reportes
 
@@ -100,6 +101,19 @@ Antes de publicar el backend sobre una base existente, ejecutar `database/15_pag
 - **Administrador** dispone de reportes de hoy, semana, mes, año y rango personalizado, con detalle diario y cuadre de efectivo por usuario de Caja.
 - Los importes del reporte se expresan en la moneda local de la cita (`PEN`). El cargo equivalente enviado a PayPal continúa guardándose en `USD` dentro de cada intento.
 - El canal se toma de la opción elegida en el popup y, cuando PayPal devuelve `payment_source`, el backend usa esa información como confirmación del medio real.
+- Los reportes separan el ingreso bruto, los extornos completados y el ingreso neto. Una devolución se contabiliza en la fecha en que se completa, aunque el cobro original sea anterior.
+
+## Extornos desde Caja
+
+Caja puede realizar un **extorno total** de cualquier pago confirmado. No se admiten devoluciones parciales en este entregable.
+
+- Para cuenta PayPal o tarjeta, el backend usa el identificador de captura y solicita la devolución mediante `POST /v2/payments/captures/{capture_id}/refund`. El dinero vuelve al medio de pago original y en la misma moneda cobrada por PayPal (`USD`).
+- Para efectivo, Caja debe confirmar en el popup que ya entregó al paciente el importe completo en soles.
+- El motivo es obligatorio y cada pago admite un único extorno. Si PayPal devuelve un error, el mismo registro puede reintentarse de forma segura sin crear una segunda devolución.
+- Al completarse, la asistencia cambia a **No asistirá**, se registra auditoría y se encola una constancia de devolución por correo.
+- El evento `PAYMENT.CAPTURE.REFUNDED` permite completar automáticamente una devolución que PayPal hubiera dejado pendiente.
+
+La constancia de extorno también es interna para la demostración y no constituye una nota de crédito electrónica SUNAT.
 
 ## Constancia de pago por correo
 
@@ -120,5 +134,6 @@ Este mensaje es una constancia interna para la demostración y no una boleta de 
 5. Validar que cancelar o cerrar mantenga la asistencia pendiente y que un pago aprobado genere comprobante, confirme la asistencia y encole una sola constancia por correo.
 6. Iniciar sesión como Caja (`70000002`) y abrir **Gestión de pagos**.
 7. Probar **Nuevo enlace** y **Registrar efectivo**. **Reintentar validación** debe aparecer únicamente cuando la comprobación automática haya fallado.
+8. Sobre un pago confirmado, probar **Extornar pago**. Validar la devolución en PayPal Sandbox, el correo, el estado **No asistirá** y los importes bruto/devuelto/neto de Caja y Administración.
 
 Si PayPal devuelve un error, la interfaz muestra una referencia segura cuando existe; el detalle técnico queda en los logs del backend sin exponer el secreto.

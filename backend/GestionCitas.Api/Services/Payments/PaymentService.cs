@@ -196,6 +196,12 @@ public class PaymentService(
             return true;
         }
 
+        if (eventType == "PAYMENT.CAPTURE.REFUNDED")
+        {
+            await CompleteRefundWebhookAsync(eventId, resource, cancellationToken);
+            return true;
+        }
+
         var orderId = eventType == "CHECKOUT.ORDER.APPROVED"
             ? JsonString(resource, "id")
             : RelatedOrderId(resource) ??
@@ -264,6 +270,34 @@ public class PaymentService(
         }
 
         return true;
+    }
+
+    private async Task CompleteRefundWebhookAsync(
+        string eventId,
+        JsonElement resource,
+        CancellationToken cancellationToken)
+    {
+        var relatedCaptureId = RelatedCaptureId(resource);
+        var captureId = relatedCaptureId ?? JsonString(resource, "id");
+        if (string.IsNullOrWhiteSpace(captureId))
+        {
+            logger.LogInformation("Webhook de devolución {EventId} sin identificador de captura.", eventId);
+            return;
+        }
+
+        var payment = await PaymentQuery().FirstOrDefaultAsync(
+            x => x.Attempts.Any(a => a.CaptureId == captureId), cancellationToken);
+        if (payment?.Refund is null)
+        {
+            logger.LogWarning("Webhook de devolución {EventId} corresponde a una captura desconocida: {CaptureId}",
+                eventId, captureId);
+            return;
+        }
+
+        if (relatedCaptureId is not null)
+            payment.Refund.ProviderRefundId ??= JsonString(resource, "id");
+        CompleteRefund(payment, payment.Refund);
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     private async Task CaptureApprovedWebhookAsync(
@@ -348,7 +382,7 @@ public class PaymentService(
         await EnsureConfirmedPaymentsAsync(cancellationToken);
 
         var query = PaymentQuery().AsNoTracking()
-            .Where(x => x.Appointment.AttendanceStatus != AttendanceConfirmationStatus.NoAsistira);
+            .Where(x => x.Appointment.AttendanceStatus != AttendanceConfirmationStatus.NoAsistira || x.Refund != null);
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim();
@@ -435,6 +469,95 @@ public class PaymentService(
 
         await db.SaveChangesAsync(cancellationToken);
         return (recipient, null);
+    }
+
+    public async Task<(CashierPaymentDto? Payment, string? Error)> RefundPaymentAsync(
+        Guid paymentId,
+        Guid cashierId,
+        string? reason,
+        CancellationToken cancellationToken = default)
+    {
+        var normalizedReason = reason?.Trim();
+        if (string.IsNullOrWhiteSpace(normalizedReason))
+            return (null, "Ingresa el motivo del extorno.");
+        if (normalizedReason.Length > 500)
+            return (null, "El motivo del extorno no puede superar 500 caracteres.");
+
+        var payment = await PaymentQuery().FirstOrDefaultAsync(x => x.Id == paymentId, cancellationToken);
+        if (payment is null) return (null, "Pago no encontrado.");
+        if (payment.Status != PaymentStatus.Pagado)
+            return (null, "Solo se puede extornar un pago confirmado.");
+        if (payment.Refund?.Status == PaymentRefundStatus.Completado)
+            return (ToCashierDto(payment), "Este pago ya fue extornado.");
+        if (payment.Refund?.Status == PaymentRefundStatus.Pendiente)
+            return (ToCashierDto(payment), "La devolución todavía está siendo procesada.");
+
+        var refund = payment.Refund ?? new PaymentRefund
+        {
+            Payment = payment,
+            PaymentId = payment.Id,
+            RefundNumber = $"EXT-{PeruClock.Now:yyyy}-{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}",
+            Amount = payment.Amount,
+            Currency = payment.Currency,
+            RequestedByCashierId = cashierId
+        };
+        refund.Reason = normalizedReason;
+        refund.Status = PaymentRefundStatus.Pendiente;
+        refund.FailureReason = null;
+        refund.CompletedAt = null;
+        if (payment.Refund is null)
+        {
+            payment.Refund = refund;
+            db.PaymentRefunds.Add(refund);
+        }
+
+        if (payment.Channel == PaymentChannel.Efectivo)
+        {
+            CompleteRefund(payment, refund);
+            await db.SaveChangesAsync(cancellationToken);
+            return (ToCashierDto(payment), null);
+        }
+
+        var attempt = payment.Attempts
+            .Where(x => x.Status == PaymentAttemptStatus.Capturado && !string.IsNullOrWhiteSpace(x.CaptureId))
+            .OrderByDescending(x => x.AttemptNumber)
+            .FirstOrDefault();
+        if (attempt is null)
+        {
+            refund.Status = PaymentRefundStatus.Fallido;
+            refund.FailureReason = "No se encontró la captura original de PayPal.";
+            await db.SaveChangesAsync(cancellationToken);
+            return (ToCashierDto(payment), refund.FailureReason);
+        }
+
+        refund.ProviderAmount = attempt.ChargedAmount;
+        refund.ProviderCurrency = attempt.ChargedCurrency;
+        try
+        {
+            var result = await payPal.RefundCaptureAsync(
+                attempt.CaptureId!, $"refund-{refund.Id:N}", cancellationToken);
+            refund.ProviderRefundId = string.IsNullOrWhiteSpace(result.RefundId) ? null : result.RefundId;
+            refund.ProviderAmount = result.Amount ?? refund.ProviderAmount;
+            refund.ProviderCurrency = result.Currency ?? refund.ProviderCurrency;
+
+            if (string.Equals(result.Status, "COMPLETED", StringComparison.OrdinalIgnoreCase))
+                CompleteRefund(payment, refund);
+            else if (!string.Equals(result.Status, "PENDING", StringComparison.OrdinalIgnoreCase))
+            {
+                refund.Status = PaymentRefundStatus.Fallido;
+                refund.FailureReason = $"PayPal informó el estado {result.Status} para la devolución.";
+            }
+        }
+        catch (PayPalGatewayException exception)
+        {
+            refund.Status = PaymentRefundStatus.Fallido;
+            refund.FailureReason = GatewayMessage(exception);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        return refund.Status == PaymentRefundStatus.Fallido
+            ? (ToCashierDto(payment), refund.FailureReason)
+            : (ToCashierDto(payment), null);
     }
 
     public async Task<(CashierPaymentDto? Payment, string? Error)> VerifyPayPalAsync(
@@ -655,8 +778,69 @@ public class PaymentService(
     private IQueryable<Payment> PaymentQuery() =>
         db.Payments
             .Include(x => x.Attempts)
+            .Include(x => x.Refund)
             .Include(x => x.Appointment).ThenInclude(x => x.Patient)
             .Include(x => x.Appointment).ThenInclude(x => x.Slot).ThenInclude(x => x.Professional).ThenInclude(x => x.Specialty);
+
+    private void CompleteRefund(Payment payment, PaymentRefund refund)
+    {
+        if (refund.Status == PaymentRefundStatus.Completado) return;
+
+        var now = PeruClock.Now;
+        refund.Status = PaymentRefundStatus.Completado;
+        refund.CompletedAt = now;
+        refund.FailureReason = null;
+        payment.Appointment.AttendanceStatus = AttendanceConfirmationStatus.NoAsistira;
+        payment.Appointment.AttendanceRespondedAt = now;
+        payment.Appointment.UpdatedAt = now;
+
+        db.AppointmentAuditLogs.Add(new AppointmentAuditLog
+        {
+            Appointment = payment.Appointment,
+            PatientId = payment.Appointment.PatientId,
+            EventType = "PaymentRefunded",
+            PreviousSlotId = payment.Appointment.SlotId,
+            Details = $"Se completó el extorno {refund.RefundNumber} por {refund.Currency} " +
+                      $"{refund.Amount:0.00}. Motivo: {refund.Reason}"
+        });
+        db.NotificationOutbox.Add(BuildRefundNotification(payment, refund));
+    }
+
+    private static NotificationOutbox BuildRefundNotification(Payment payment, PaymentRefund refund)
+    {
+        var appointment = payment.Appointment;
+        var providerAmount = refund.ProviderAmount.HasValue
+            ? $"<tr><td>Devuelto por PayPal</td><td><b>{Html(refund.ProviderCurrency)} " +
+              $"{refund.ProviderAmount.Value.ToString("0.00", CultureInfo.InvariantCulture)}</b></td></tr>"
+            : string.Empty;
+        return new NotificationOutbox
+        {
+            RecipientUserId = appointment.PatientId,
+            RelatedAppointmentId = appointment.Id,
+            RecipientEmail = appointment.Patient.Email,
+            Type = "PaymentRefundConfirmation",
+            Subject = $"Devolución confirmada - {appointment.Code}",
+            Body =
+                $"<div style=\"font-family:Arial,sans-serif;max-width:620px;color:#243447\">" +
+                $"<div style=\"background:#8b2c2c;color:white;padding:18px;border-radius:10px 10px 0 0\">" +
+                $"<b>GESTIÓN SALUD</b><br><span style=\"font-size:20px\">Constancia de devolución</span></div>" +
+                $"<div style=\"border:1px solid #d9e2e8;padding:18px;border-radius:0 0 10px 10px\">" +
+                $"<p>Hola <b>{Html(appointment.Patient.FullName)}</b>,</p>" +
+                $"<p>La devolución de tu pago fue completada y registramos que no asistirás a la cita.</p>" +
+                $"<table cellpadding=\"7\" style=\"width:100%;background:#f5f8fa;border-radius:8px\">" +
+                $"<tr><td>Extorno</td><td><b>{Html(refund.RefundNumber)}</b></td></tr>" +
+                $"<tr><td>Constancia original</td><td>{Html(payment.ReceiptNumber)}</td></tr>" +
+                $"<tr><td>Código de cita</td><td><b>{Html(appointment.Code)}</b></td></tr>" +
+                $"<tr><td>Importe devuelto</td><td><b>{Html(refund.Currency)} " +
+                $"{refund.Amount.ToString("0.00", CultureInfo.InvariantCulture)}</b></td></tr>" + providerAmount +
+                $"<tr><td>Motivo</td><td>{Html(refund.Reason)}</td></tr>" +
+                $"<tr><td>Fecha</td><td>{refund.CompletedAt:dd/MM/yyyy HH:mm}</td></tr></table>" +
+                $"<p style=\"background:#fff0f0;color:#8b2c2c;padding:10px;border-radius:8px;text-align:center\">" +
+                $"<b>DEVOLUCIÓN COMPLETADA · ASISTENCIA CANCELADA</b></p>" +
+                $"<p style=\"font-size:12px;color:#667085\">Constancia interna para fines de demostración; " +
+                $"no constituye una nota de crédito electrónica SUNAT.</p></div></div>"
+        };
+    }
 
     private void MarkPaid(
         Payment payment,
@@ -855,6 +1039,26 @@ public class PaymentService(
         return JsonString(relatedIds, "order_id");
     }
 
+    private static string? RelatedCaptureId(JsonElement resource)
+    {
+        if (resource.TryGetProperty("supplementary_data", out var supplementaryData) &&
+            supplementaryData.TryGetProperty("related_ids", out var relatedIds))
+            return JsonString(relatedIds, "capture_id");
+
+        if (resource.TryGetProperty("links", out var links) && links.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var link in links.EnumerateArray())
+            {
+                if (!string.Equals(JsonString(link, "rel"), "up", StringComparison.OrdinalIgnoreCase)) continue;
+                var href = JsonString(link, "href");
+                var marker = "/captures/";
+                var position = href?.IndexOf(marker, StringComparison.OrdinalIgnoreCase) ?? -1;
+                if (position >= 0) return href![(position + marker.Length)..].Split('?', '/')[0];
+            }
+        }
+        return null;
+    }
+
     private static string? JsonString(JsonElement element, string propertyName) =>
         element.TryGetProperty(propertyName, out var value) && value.ValueKind == JsonValueKind.String
             ? value.GetString()
@@ -921,6 +1125,11 @@ public class PaymentService(
                 : null,
             payment.ReceiptNumber,
             payment.FailureReason,
-            payment.PaidAt);
+            payment.PaidAt,
+            payment.Refund?.Status.ToString(),
+            payment.Refund?.RefundNumber,
+            payment.Refund?.Reason,
+            payment.Refund?.FailureReason,
+            payment.Refund?.CompletedAt);
     }
 }

@@ -24,6 +24,11 @@ public interface IPayPalGateway
         string orderId,
         CancellationToken cancellationToken = default);
 
+    Task<PayPalRefundResult> RefundCaptureAsync(
+        string captureId,
+        string idempotencyKey,
+        CancellationToken cancellationToken = default);
+
     Task<bool> VerifyWebhookSignatureAsync(
         PayPalWebhookHeaders headers,
         string webhookEventJson,
@@ -45,6 +50,12 @@ public record PayPalOrderResult(
     decimal? CapturedAmount,
     string? CapturedCurrency,
     string? FundingSource = null);
+
+public record PayPalRefundResult(
+    string RefundId,
+    string Status,
+    decimal? Amount,
+    string? Currency);
 
 public class PayPalGatewayException(string message, string? debugId = null, Exception? inner = null)
     : Exception(message, inner)

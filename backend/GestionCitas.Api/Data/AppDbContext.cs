@@ -26,6 +26,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<AppointmentChangeRequest> AppointmentChangeRequests => Set<AppointmentChangeRequest>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<PaymentAttempt> PaymentAttempts => Set<PaymentAttempt>();
+    public DbSet<PaymentRefund> PaymentRefunds => Set<PaymentRefund>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -147,6 +148,20 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.HasIndex(x => new { x.PaymentId, x.AttemptNumber }).IsUnique();
             entity.HasOne(x => x.Payment).WithMany(x => x.Attempts)
                 .HasForeignKey(x => x.PaymentId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<PaymentRefund>(entity =>
+        {
+            entity.Property(x => x.Amount).HasPrecision(10, 2);
+            entity.Property(x => x.ProviderAmount).HasPrecision(10, 2);
+            entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            entity.HasIndex(x => x.PaymentId).IsUnique();
+            entity.HasIndex(x => x.RefundNumber).IsUnique();
+            entity.HasIndex(x => x.ProviderRefundId).IsUnique().HasFilter("[ProviderRefundId] IS NOT NULL");
+            entity.HasOne(x => x.Payment).WithOne(x => x.Refund)
+                .HasForeignKey<PaymentRefund>(x => x.PaymentId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.RequestedByCashier).WithMany()
+                .HasForeignKey(x => x.RequestedByCashierId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<AppointmentAuditLog>(entity =>

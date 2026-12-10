@@ -8,11 +8,13 @@ h2, h3 { margin: 0; color: var(--primary-dark); }
 .date-filter label { display: grid; gap: 5px; color: var(--muted); font-size: 13px; font-weight: 800; }
 .date-filter input { border: 1px solid var(--line); border-radius: 9px; padding: 9px; }
 .range { margin-top: 15px; }
-.totals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 16px 0 24px; }
+.totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 16px 0 24px; }
 .totals article { border: 1px solid var(--line); border-top: 4px solid var(--primary); border-radius: 12px; padding: 15px; background: #f8fbff; }
 .totals article.cash { border-top-color: #16794b; background: #f5fbf7; }
 .totals article.paypal { border-top-color: #0070ba; }
 .totals article.card-total { border-top-color: #6b4eff; background: #f8f6ff; }
+.totals article.refund { border-top-color: #b42318; background: #fff7f7; }
+.totals article.net { border-top-color: #6b4eff; background: #f8f6ff; }
 .totals small, .totals span { display: block; color: var(--muted); }
 .totals b { display: block; margin: 7px 0 4px; color: var(--primary-dark); font-size: 21px; }
 .report-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); gap: 20px; }

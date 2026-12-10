@@ -8,10 +8,10 @@
   </div>
 
   <section class="daily-summary" *ngIf="summary as totals">
-    <article><small>Total cobrado hoy</small><b>{{ totals.currency }} {{ totals.clinicTotal | number:'1.2-2' }}</b><span>{{ totals.paymentsCount }} pago(s)</span></article>
-    <article class="cash"><small>Efectivo total</small><b>{{ totals.currency }} {{ totals.cashTotal | number:'1.2-2' }}</b><span>Mi caja: {{ totals.currency }} {{ totals.ownCashTotal | number:'1.2-2' }}</span></article>
-    <article class="paypal"><small>Cuenta PayPal</small><b>{{ totals.currency }} {{ totals.payPalTotal | number:'1.2-2' }}</b><span>Confirmado automáticamente</span></article>
-    <article class="card-total"><small>Tarjeta vía PayPal</small><b>{{ totals.currency }} {{ totals.cardTotal | number:'1.2-2' }}</b><span>Crédito o débito</span></article>
+    <article><small>Ingreso bruto hoy</small><b>{{ totals.currency }} {{ totals.clinicTotal | number:'1.2-2' }}</b><span>{{ totals.paymentsCount }} pago(s)</span></article>
+    <article class="refund"><small>Devoluciones hoy</small><b>{{ totals.currency }} {{ totals.refundTotal | number:'1.2-2' }}</b><span>Efectivo: {{ totals.currency }} {{ totals.cashRefundTotal | number:'1.2-2' }}</span></article>
+    <article class="net"><small>Ingreso neto hoy</small><b>{{ totals.currency }} {{ totals.netTotal | number:'1.2-2' }}</b><span>Bruto menos devoluciones</span></article>
+    <article class="cash"><small>Mi efectivo neto</small><b>{{ totals.currency }} {{ totals.ownCashTotal | number:'1.2-2' }}</b><span>Efectivo total cobrado: {{ totals.currency }} {{ totals.cashTotal | number:'1.2-2' }}</span></article>
   </section>
 
   <form class="filters" (ngSubmit)="applyFilters()">
@@ -49,6 +49,9 @@
       <div>
         <span class="status" [ngClass]="statusClass(item)">{{ statusLabel(item) }}</span>
         <small *ngIf="item.receiptNumber">{{ item.receiptNumber }}</small>
+        <small class="refund-detail" *ngIf="item.refundStatus === 'Completado'">Reembolsado · {{ item.refundNumber }}</small>
+        <small class="refund-detail" *ngIf="item.refundStatus === 'Pendiente'">Extorno en proceso</small>
+        <small class="failure" *ngIf="item.refundStatus === 'Fallido'">{{ item.refundFailureReason }}</small>
         <small class="failure" *ngIf="item.failureReason">{{ item.failureReason }}</small>
       </div>
       <div class="actions">
@@ -62,6 +65,11 @@
                 (click)="requestCash(item)" [disabled]="processingId === item.id">Registrar efectivo</button>
         <button *ngIf="item.status === 'Pagado'" class="btn btn-secondary" type="button"
                 (click)="requestReceiptResend(item)" [disabled]="processingId === item.id">Reenviar constancia</button>
+        <button *ngIf="item.status === 'Pagado' && item.refundStatus !== 'Completado' && item.refundStatus !== 'Pendiente'"
+                class="btn btn-refund" type="button" (click)="requestRefund(item)"
+                [disabled]="processingId === item.id">
+          {{ item.refundStatus === 'Fallido' ? 'Reintentar extorno' : 'Extornar pago' }}
+        </button>
       </div>
     </article>
   </div>
@@ -88,6 +96,23 @@
     <div class="modal-actions">
       <button class="btn btn-secondary" type="button" (click)="generatedLink = undefined">Cerrar</button>
       <button class="btn btn-primary" type="button" (click)="copyLink()">{{ copied ? 'Copiado' : 'Copiar enlace' }}</button>
+    </div>
+  </section>
+</div>
+
+<div class="modal-backdrop" *ngIf="refundPayment as payment">
+  <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="refund-title">
+    <h3 id="refund-title">{{ payment.refundStatus === 'Fallido' ? 'Reintentar extorno' : 'Extornar pago completo' }}</h3>
+    <p *ngIf="payment.channel !== 'Efectivo'">PayPal devolverá <b>{{ payment.payPalCurrency }} {{ payment.payPalAmount | number:'1.2-2' }}</b> al medio de pago original.</p>
+    <p *ngIf="payment.channel === 'Efectivo'">Confirma únicamente después de entregar <b>{{ payment.currency }} {{ payment.amount | number:'1.2-2' }}</b> al paciente.</p>
+    <p>Esta acción marcará que el paciente no asistirá y generará una constancia de devolución.</p>
+    <label>Motivo obligatorio
+      <textarea maxlength="500" [(ngModel)]="refundReason" placeholder="Ej. urgencia del paciente"></textarea>
+    </label>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" type="button" (click)="refundPayment = undefined">Cancelar</button>
+      <button class="btn btn-refund" type="button" (click)="confirmRefund()"
+              [disabled]="processingId === payment.id || !refundReason.trim()">Confirmar extorno total</button>
     </div>
   </section>
 </div>

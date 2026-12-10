@@ -149,6 +149,10 @@ export class ApiService {
       `/api/cashier/payments/${paymentId}/receipt-email`, { email });
   }
 
+  cashierRefundPayment(paymentId: string, reason: string) {
+    return this.http.post<CashierPayment>(`/api/cashier/payments/${paymentId}/refund`, { reason });
+  }
+
 
   adminPaymentReport(from: string, to: string) {
     return this.http.get<AdminPaymentReport>('/api/admin/payment-reports', { params: { from, to } });

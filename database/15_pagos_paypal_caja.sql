@@ -203,6 +203,44 @@ BEGIN TRY
     IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.PaymentAttempts') AND name = N'UX_PaymentAttempts_Payment_Number')
         CREATE UNIQUE INDEX UX_PaymentAttempts_Payment_Number ON dbo.PaymentAttempts(PaymentId, AttemptNumber);
 
+    IF OBJECT_ID(N'dbo.PaymentRefunds', N'U') IS NULL
+    BEGIN
+        CREATE TABLE dbo.PaymentRefunds
+        (
+            Id UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_PaymentRefunds PRIMARY KEY,
+            PaymentId UNIQUEIDENTIFIER NOT NULL,
+            RefundNumber NVARCHAR(40) NOT NULL,
+            Amount DECIMAL(10,2) NOT NULL,
+            Currency NVARCHAR(3) NOT NULL,
+            ProviderAmount DECIMAL(10,2) NULL,
+            ProviderCurrency NVARCHAR(3) NULL,
+            ProviderRefundId NVARCHAR(64) NULL,
+            Status NVARCHAR(20) NOT NULL CONSTRAINT DF_PaymentRefunds_Status DEFAULT N'Pendiente',
+            Reason NVARCHAR(500) NOT NULL,
+            FailureReason NVARCHAR(500) NULL,
+            RequestedByCashierId UNIQUEIDENTIFIER NOT NULL,
+            RequestedAt DATETIMEOFFSET NOT NULL CONSTRAINT DF_PaymentRefunds_RequestedAt
+                DEFAULT SWITCHOFFSET(SYSDATETIMEOFFSET(), '-05:00'),
+            CompletedAt DATETIMEOFFSET NULL,
+            CONSTRAINT FK_PaymentRefunds_Payments FOREIGN KEY (PaymentId) REFERENCES dbo.Payments(Id),
+            CONSTRAINT FK_PaymentRefunds_Cashier FOREIGN KEY (RequestedByCashierId) REFERENCES dbo.Users(Id),
+            CONSTRAINT CK_PaymentRefunds_Amount CHECK (Amount > 0),
+            CONSTRAINT CK_PaymentRefunds_Currency CHECK (LEN(Currency) = 3),
+            CONSTRAINT CK_PaymentRefunds_ProviderCurrency CHECK
+                (ProviderCurrency IS NULL OR LEN(ProviderCurrency) = 3),
+            CONSTRAINT CK_PaymentRefunds_Status CHECK
+                (Status IN (N'Pendiente', N'Completado', N'Fallido')),
+            CONSTRAINT CK_PaymentRefunds_CompletedData CHECK
+                ((Status = N'Completado' AND CompletedAt IS NOT NULL) OR Status <> N'Completado')
+        );
+
+        CREATE UNIQUE INDEX UX_PaymentRefunds_PaymentId ON dbo.PaymentRefunds(PaymentId);
+        CREATE UNIQUE INDEX UX_PaymentRefunds_RefundNumber ON dbo.PaymentRefunds(RefundNumber);
+        CREATE UNIQUE INDEX UX_PaymentRefunds_ProviderRefundId
+            ON dbo.PaymentRefunds(ProviderRefundId) WHERE ProviderRefundId IS NOT NULL;
+        CREATE INDEX IX_PaymentRefunds_Status_CompletedAt ON dbo.PaymentRefunds(Status, CompletedAt);
+    END;
+
     /* Channel usa su DEFAULT Pendiente. No se referencia aquí porque, en una
        instalación existente, la columna se agrega dinámicamente más arriba y
        SQL Server compila todo el lote antes de ejecutar ese ALTER TABLE. */
@@ -226,6 +264,7 @@ BEGIN TRY
     SELECT
         CASE WHEN OBJECT_ID(N'dbo.Payments', N'U') IS NOT NULL THEN N'OK' ELSE N'FALTA' END AS Payments,
         CASE WHEN OBJECT_ID(N'dbo.PaymentAttempts', N'U') IS NOT NULL THEN N'OK' ELSE N'FALTA' END AS PaymentAttempts,
+        CASE WHEN OBJECT_ID(N'dbo.PaymentRefunds', N'U') IS NOT NULL THEN N'OK' ELSE N'FALTA' END AS PaymentRefunds,
         (SELECT COUNT(*) FROM dbo.Payments) AS PagosRegistrados;
 END TRY
 BEGIN CATCH

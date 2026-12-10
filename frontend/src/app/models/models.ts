@@ -239,6 +239,11 @@ export interface CashierPayment {
   receiptNumber?: string | null;
   failureReason?: string | null;
   paidAt?: string | null;
+  refundStatus?: 'Pendiente' | 'Completado' | 'Fallido' | null;
+  refundNumber?: string | null;
+  refundReason?: string | null;
+  refundFailureReason?: string | null;
+  refundedAt?: string | null;
 }
 
 export interface CashierDailySummary {
@@ -250,12 +255,17 @@ export interface CashierDailySummary {
   ownCashTotal: number;
   payPalTotal: number;
   cardTotal: number;
+  refundTotal: number;
+  netTotal: number;
+  cashRefundTotal: number;
 }
 
 export interface PaymentChannelSummary {
   channel: PaymentChannel;
   paymentsCount: number;
   total: number;
+  refundTotal: number;
+  netTotal: number;
 }
 
 export interface DailyRevenue {
@@ -265,6 +275,8 @@ export interface DailyRevenue {
   cashTotal: number;
   payPalTotal: number;
   cardTotal: number;
+  refundTotal: number;
+  netTotal: number;
 }
 
 export interface CashierRevenue {
@@ -272,6 +284,9 @@ export interface CashierRevenue {
   cashier: string;
   paymentsCount: number;
   cashTotal: number;
+  refundsCount: number;
+  cashRefundTotal: number;
+  cashNetTotal: number;
 }
 
 export interface AdminPaymentReport {
@@ -280,6 +295,8 @@ export interface AdminPaymentReport {
   currency: string;
   paymentsCount: number;
   total: number;
+  refundTotal: number;
+  netTotal: number;
   byChannel: PaymentChannelSummary[];
   byDay: DailyRevenue[];
   cashByCashier: CashierRevenue[];

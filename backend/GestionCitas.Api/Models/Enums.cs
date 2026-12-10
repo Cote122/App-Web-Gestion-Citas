@@ -67,3 +67,10 @@ public enum PaymentAttemptStatus
     Cancelado,
     Reemplazado
 }
+
+public enum PaymentRefundStatus
+{
+    Pendiente,
+    Completado,
+    Fallido
+}
