@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { adminGuard, authGuard, guestGuard, patientGuard, professionalGuard } from './core/auth.guard';
+import { adminGuard, authGuard, cashierGuard, guestGuard, patientGuard, professionalGuard } from './core/auth.guard';
 import { LoginComponent } from './pages/login/login.component';
 import { RegisterComponent } from './pages/register/register.component';
 import { ShellComponent } from './layout/shell/shell.component';
@@ -24,6 +24,9 @@ import { ProfileComponent } from './pages/profile/profile.component';
 import { AdminAppointmentRequestsComponent } from './pages/admin/appointment-requests/appointment-requests.component';
 import { ProfessionalChangeRequestsComponent } from './pages/professional/change-requests/change-requests.component';
 import { MedicalAttentionComponent } from './pages/agenda/medical-attention.component';
+import { CashierPaymentsComponent } from './pages/cashier/payments/cashier-payments.component';
+import { PayPalReturnComponent } from './pages/payments/paypal-return.component';
+import { PaymentReportsComponent } from './pages/admin/payment-reports/payment-reports.component';
 
 export const routes: Routes = [
   { path: 'login', component: LoginComponent, canActivate: [guestGuard] },
@@ -37,6 +40,7 @@ export const routes: Routes = [
       { path: 'profile', component: ProfileComponent },
       { path: 'book', component: BookingComponent, canActivate: [patientGuard] },
       { path: 'appointments', component: AppointmentsComponent, canActivate: [patientGuard] },
+      { path: 'payments/paypal-return', component: PayPalReturnComponent, canActivate: [patientGuard] },
       { path: 'results', component: ResultsComponent, canActivate: [patientGuard] },
       { path: 'prescriptions', component: PrescriptionsComponent, canActivate: [patientGuard] },
       { path: 'prescriptions/appointments/:appointmentId', component: PrescriptionsComponent, canActivate: [professionalGuard] },
@@ -51,9 +55,11 @@ export const routes: Routes = [
       { path: 'admin/patients', component: AdminPatientsComponent, canActivate: [adminGuard] },
       { path: 'admin/schedules', component: AdminSchedulesComponent, canActivate: [adminGuard] },
       { path: 'admin/audit', component: AdminAuditComponent, canActivate: [adminGuard] },
+      { path: 'admin/payment-reports', component: PaymentReportsComponent, canActivate: [adminGuard] },
       { path: 'agenda', component: AgendaComponent, canActivate: [professionalGuard] },
       { path: 'agenda/atencion/:appointmentId', component: MedicalAttentionComponent, canActivate: [professionalGuard] },
       { path: 'professional/absences', component: ProfessionalAbsencesComponent, canActivate: [professionalGuard] },
+      { path: 'cashier/payments', component: CashierPaymentsComponent, canActivate: [cashierGuard] },
       { path: '', pathMatch: 'full', redirectTo: 'home' },
       { path: 'admin/appointment-requests', component: AdminAppointmentRequestsComponent, canActivate: [adminGuard] },
       { path: 'professional/change-requests', component: ProfessionalChangeRequestsComponent, canActivate: [professionalGuard] }

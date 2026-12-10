@@ -3,6 +3,7 @@ using System.Text;
 using GestionCitas.Api.Data;
 using GestionCitas.Api.Services;
 using GestionCitas.Api.Services.Documents;
+using GestionCitas.Api.Services.Payments;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -21,6 +22,9 @@ builder.Services.Configure<CommunicationSettings>(
     builder.Configuration.GetSection("Communications"));
 builder.Services.Configure<EmailSettings>(
     builder.Configuration.GetSection("Email"));
+builder.Services.AddOptions<PayPalOptions>()
+    .Bind(builder.Configuration.GetSection("PayPal"))
+    .ValidateDataAnnotations().ValidateOnStart();
 
 builder.Services.AddScoped<AuthService>();
 // HU-04: recuperación de contraseña por correo (enlace firmado, de un solo uso).
@@ -39,6 +43,12 @@ builder.Services.AddHostedService<EmailOutboxWorker>();
 builder.Services.AddScoped<AdminAppointmentChangeService>();
 // HU-33: bitácora de auditoría (operaciones relevantes: quién, cuándo y qué).
 builder.Services.AddSingleton<AuditService>();
+builder.Services.AddScoped<PaymentService>();
+builder.Services.AddScoped<PaymentReportService>();
+builder.Services.AddHttpClient<IPayPalGateway, PayPalGateway>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(20);
+});
 
 // HU-37: validación de DNI con servicio externo (token en DniApi:Token) y límite de consultas por IP.
 builder.Services.AddMemoryCache();

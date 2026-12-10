@@ -25,6 +25,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<ProfessionalAbsence> ProfessionalAbsences => Set<ProfessionalAbsence>();
     public DbSet<AppointmentChangeRequest> AppointmentChangeRequests => Set<AppointmentChangeRequest>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<PaymentAttempt> PaymentAttempts => Set<PaymentAttempt>();
+    public DbSet<PaymentRefund> PaymentRefunds => Set<PaymentRefund>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -123,6 +126,46 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         {
             entity.Property(x => x.Status).HasConversion<string>();
             entity.Property(x => x.AttendanceStatus).HasConversion<string>();
+        });
+
+        modelBuilder.Entity<Payment>(entity =>
+        {
+            entity.Property(x => x.Amount).HasPrecision(10, 2);
+            entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            entity.Property(x => x.Method).HasConversion<string>().HasMaxLength(20);
+            entity.Property(x => x.Channel).HasConversion<string>().HasMaxLength(20);
+            entity.HasIndex(x => x.AppointmentId).IsUnique();
+            entity.HasIndex(x => x.ReceiptNumber).IsUnique().HasFilter("[ReceiptNumber] IS NOT NULL");
+            entity.HasOne(x => x.Appointment).WithOne(x => x.Payment)
+                .HasForeignKey<Payment>(x => x.AppointmentId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.RegisteredByCashier).WithMany()
+                .HasForeignKey(x => x.RegisteredByCashierId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<PaymentAttempt>(entity =>
+        {
+            entity.Property(x => x.ChargedAmount).HasPrecision(10, 2);
+            entity.Property(x => x.ExchangeRate).HasPrecision(12, 6);
+            entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            entity.Property(x => x.Channel).HasConversion<string>().HasMaxLength(20);
+            entity.HasIndex(x => x.ProviderOrderId).IsUnique();
+            entity.HasIndex(x => new { x.PaymentId, x.AttemptNumber }).IsUnique();
+            entity.HasOne(x => x.Payment).WithMany(x => x.Attempts)
+                .HasForeignKey(x => x.PaymentId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<PaymentRefund>(entity =>
+        {
+            entity.Property(x => x.Amount).HasPrecision(10, 2);
+            entity.Property(x => x.ProviderAmount).HasPrecision(10, 2);
+            entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            entity.HasIndex(x => x.PaymentId).IsUnique();
+            entity.HasIndex(x => x.RefundNumber).IsUnique();
+            entity.HasIndex(x => x.ProviderRefundId).IsUnique().HasFilter("[ProviderRefundId] IS NOT NULL");
+            entity.HasOne(x => x.Payment).WithOne(x => x.Refund)
+                .HasForeignKey<PaymentRefund>(x => x.PaymentId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.RequestedByCashier).WithMany()
+                .HasForeignKey(x => x.RequestedByCashierId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<AppointmentAuditLog>(entity =>

@@ -1,0 +1,159 @@
+<section class="card cashier-payments">
+  <div class="head">
+    <div>
+      <h2>Gestión de pagos</h2>
+      <p>Los pagos de PayPal se confirman automáticamente. Regenera enlaces, atiende errores o registra efectivo.</p>
+    </div>
+    <button class="btn btn-secondary" type="button" (click)="load()" [disabled]="loading">Actualizar</button>
+  </div>
+
+  <section class="daily-summary" *ngIf="summary as totals">
+    <article><small>Ingreso bruto hoy</small><b>{{ totals.currency }} {{ totals.clinicTotal | number:'1.2-2' }}</b><span>{{ totals.paymentsCount }} pago(s)</span></article>
+    <article class="refund"><small>Devoluciones hoy</small><b>{{ totals.currency }} {{ totals.refundTotal | number:'1.2-2' }}</b><span>Efectivo: {{ totals.currency }} {{ totals.cashRefundTotal | number:'1.2-2' }}</span></article>
+    <article class="net"><small>Ingreso neto hoy</small><b>{{ totals.currency }} {{ totals.netTotal | number:'1.2-2' }}</b><span>Bruto menos devoluciones</span></article>
+    <article class="cash"><small>Mi efectivo neto</small><b>{{ totals.currency }} {{ totals.ownCashTotal | number:'1.2-2' }}</b><span>Efectivo total cobrado: {{ totals.currency }} {{ totals.cashTotal | number:'1.2-2' }}</span></article>
+  </section>
+
+  <form class="filters" (ngSubmit)="applyFilters()">
+    <label>Paciente, DNI o cita
+      <input name="search" [(ngModel)]="search" placeholder="Ej. 70000011 o CIT-2026">
+    </label>
+    <label>Estado
+      <select name="status" [(ngModel)]="status">
+        <option value="">Todos</option>
+        <option value="Pendiente">Pendiente</option>
+        <option value="EnProceso">En proceso</option>
+        <option value="Pagado">Pagado</option>
+        <option value="Fallido">Con error</option>
+      </select>
+    </label>
+    <button class="btn btn-primary" type="submit">Buscar</button>
+    <button class="btn btn-secondary" type="button" (click)="clearFilters()">Limpiar</button>
+  </form>
+
+  <p class="muted" *ngIf="loading">Cargando pagos...</p>
+
+  <div class="payment-list" *ngIf="!loading && items.length; else empty">
+    <article class="payment-row" *ngFor="let item of visibleItems">
+      <div class="patient">
+        <b>{{ item.patient }}</b>
+        <span>DNI {{ item.patientDni }} · {{ item.patientEmail }}</span>
+        <small>{{ item.appointmentCode }}</small>
+      </div>
+      <div><small>Cita</small><b>{{ item.startAt | date:'dd/MM/yyyy HH:mm':'-0500' }}</b><span>{{ item.specialty }} · {{ item.professional }}</span></div>
+      <div>
+        <small>Monto de la cita</small><b>{{ item.currency }} {{ item.amount | number:'1.2-2' }}</b>
+        <span *ngIf="item.providerOrderId">PayPal: {{ item.payPalCurrency }} {{ item.payPalAmount | number:'1.2-2' }}</span>
+        <span>{{ channelLabel(item) }}</span>
+      </div>
+      <div>
+        <span class="status" [ngClass]="statusClass(item)">{{ statusLabel(item) }}</span>
+        <small *ngIf="item.receiptNumber">{{ item.receiptNumber }}</small>
+        <small class="refund-detail" *ngIf="item.refundStatus === 'Completado'">Reembolsado · {{ item.refundNumber }}</small>
+        <small class="refund-detail" *ngIf="item.refundStatus === 'Pendiente'">Extorno en proceso</small>
+        <small class="failure" *ngIf="item.refundStatus === 'Fallido'">{{ item.refundFailureReason }}</small>
+        <small class="failure" *ngIf="item.failureReason">{{ item.failureReason }}</small>
+      </div>
+      <div class="actions">
+        <button *ngIf="item.status !== 'Pagado'" class="btn btn-paypal" type="button"
+                (click)="generateLink(item)" [disabled]="processingId === item.id">
+          {{ item.providerOrderId ? 'Nuevo enlace' : 'Generar enlace' }}
+        </button>
+        <button *ngIf="item.providerOrderId && item.status === 'Fallido'" class="btn btn-secondary" type="button"
+                (click)="verify(item)" [disabled]="processingId === item.id">Reintentar validación</button>
+        <button *ngIf="item.status !== 'Pagado'" class="btn btn-cash" type="button"
+                (click)="requestCash(item)" [disabled]="processingId === item.id">Registrar efectivo</button>
+        <button *ngIf="item.status === 'Pagado'" class="btn btn-secondary" type="button"
+                (click)="requestReceiptResend(item)" [disabled]="processingId === item.id">
+          {{ item.refundStatus === 'Completado' ? 'Reenviar devolución' : 'Reenviar constancia' }}
+        </button>
+        <button *ngIf="item.status === 'Pagado' && item.refundStatus !== 'Completado' && item.refundStatus !== 'Pendiente'"
+                class="btn btn-refund" type="button" (click)="requestRefund(item)"
+                [disabled]="processingId === item.id">
+          {{ item.refundStatus === 'Fallido' ? 'Reintentar extorno' : 'Extornar pago' }}
+        </button>
+      </div>
+    </article>
+  </div>
+
+  <ng-template #empty>
+    <div class="empty" *ngIf="!loading">No hay pagos que coincidan con los filtros.</div>
+  </ng-template>
+
+  <div class="pager" *ngIf="pages > 1">
+    <button class="btn btn-secondary" type="button" (click)="page = page - 1" [disabled]="page === 1">Anterior</button>
+    <span>Página {{ page }} de {{ pages }}</span>
+    <button class="btn btn-secondary" type="button" (click)="page = page + 1" [disabled]="page === pages">Siguiente</button>
+  </div>
+</section>
+
+<div class="modal-backdrop" *ngIf="generatedLink as link">
+  <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="link-title">
+    <h3 id="link-title">Enlace de PayPal generado</h3>
+    <p>Compártelo con el paciente. El enlace anterior quedó invalidado dentro del sistema.</p>
+    <p>PayPal cobrará <b>{{ link.currency }} {{ link.amount | number:'1.2-2' }}</b>.</p>
+    <label>Enlace de aprobación
+      <textarea readonly [value]="link.approvalUrl"></textarea>
+    </label>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" type="button" (click)="generatedLink = undefined">Cerrar</button>
+      <button class="btn btn-primary" type="button" (click)="copyLink()">{{ copied ? 'Copiado' : 'Copiar enlace' }}</button>
+    </div>
+  </section>
+</div>
+
+<div class="modal-backdrop" *ngIf="refundPayment as payment">
+  <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="refund-title">
+    <h3 id="refund-title">{{ payment.refundStatus === 'Fallido' ? 'Reintentar extorno' : 'Extornar pago completo' }}</h3>
+    <p *ngIf="payment.channel !== 'Efectivo'">PayPal devolverá <b>{{ payment.payPalCurrency }} {{ payment.payPalAmount | number:'1.2-2' }}</b> al medio de pago original.</p>
+    <p *ngIf="payment.channel === 'Efectivo'">Confirma únicamente después de entregar <b>{{ payment.currency }} {{ payment.amount | number:'1.2-2' }}</b> al paciente.</p>
+    <p>Esta acción marcará que el paciente no asistirá y generará una constancia de devolución.</p>
+    <label>Motivo obligatorio
+      <textarea maxlength="500" [(ngModel)]="refundReason" placeholder="Ej. urgencia del paciente"></textarea>
+    </label>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" type="button" (click)="refundPayment = undefined">Cancelar</button>
+      <button class="btn btn-refund" type="button" (click)="confirmRefund()"
+              [disabled]="processingId === payment.id || !refundReason.trim()">Confirmar extorno total</button>
+    </div>
+  </section>
+</div>
+
+<div class="modal-backdrop" *ngIf="cashPayment as payment">
+  <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="cash-title">
+    <h3 id="cash-title">Registrar pago en efectivo</h3>
+    <p>Confirma que Caja recibió <b>{{ payment.currency }} {{ payment.amount | number:'1.2-2' }}</b> de {{ payment.patient }}.</p>
+    <label>Observación opcional
+      <textarea maxlength="500" [(ngModel)]="cashNotes" placeholder="Ej. recibido en ventanilla"></textarea>
+    </label>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" type="button" (click)="cashPayment = undefined">Cancelar</button>
+      <button class="btn btn-cash" type="button" (click)="confirmCash()" [disabled]="processingId === payment.id">Confirmar efectivo</button>
+    </div>
+  </section>
+</div>
+
+<div class="modal-backdrop" *ngIf="receiptPayment as payment">
+  <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="receipt-title">
+    <h3 id="receipt-title">
+      {{ payment.refundStatus === 'Completado' ? 'Reenviar constancia de devolución' : 'Reenviar constancia de pago' }}
+    </h3>
+    <p *ngIf="payment.refundStatus === 'Completado'">La devolución {{ payment.refundNumber }} se agregará nuevamente a la cola de correos.</p>
+    <p *ngIf="payment.refundStatus !== 'Completado'">La constancia {{ payment.receiptNumber }} se agregará nuevamente a la cola de correos.</p>
+    <label>Correo destinatario
+      <input type="email" maxlength="200" [(ngModel)]="receiptEmail"
+             placeholder="correo@ejemplo.com" autocomplete="email">
+    </label>
+    <small class="recipient-help">Puedes conservar el correo del paciente o escribir otro destinatario.</small>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" type="button" (click)="receiptPayment = undefined">Cancelar</button>
+      <button class="btn btn-primary" type="button" (click)="confirmReceiptResend()"
+              [disabled]="processingId === payment.id || !receiptEmail.trim()">
+        {{ payment.refundStatus === 'Completado' ? 'Reenviar devolución' : 'Reenviar constancia' }}
+      </button>
+    </div>
+  </section>
+</div>
+
+<app-alert-modal *ngIf="alertMessage" [title]="alertTitle" [message]="alertMessage"
+  buttonText="Aceptar" (closed)="closeAlert()"></app-alert-modal>

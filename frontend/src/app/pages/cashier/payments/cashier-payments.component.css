@@ -1,0 +1,42 @@
+h2, h3 { margin: 0; color: var(--primary-dark); }
+.head { display: flex; justify-content: space-between; align-items: center; gap: 16px; border-bottom: 1px solid var(--line); padding-bottom: 14px; }
+.head p { margin: 5px 0 0; color: var(--muted); }
+.daily-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 18px 0; }
+.daily-summary article { border: 1px solid var(--line); border-left: 4px solid var(--primary); border-radius: 12px; padding: 15px; background: #f8fbff; }
+.daily-summary article.cash { border-left-color: #16794b; background: #f5fbf7; }
+.daily-summary article.paypal { border-left-color: #0070ba; }
+.daily-summary article.card-total { border-left-color: #6b4eff; background: #f8f6ff; }
+.daily-summary article.refund { border-left-color: #b42318; background: #fff7f7; }
+.daily-summary article.net { border-left-color: #6b4eff; background: #f8f6ff; }
+.daily-summary small, .daily-summary span { display: block; color: var(--muted); }
+.daily-summary b { display: block; margin: 7px 0 4px; color: var(--primary-dark); font-size: 21px; }
+.filters { display: grid; grid-template-columns: minmax(240px, 1fr) 190px auto auto; gap: 10px; align-items: end; margin: 18px 0; }
+.filters label, .modal-card label { display: grid; gap: 6px; color: var(--muted); font-size: 13px; font-weight: 800; }
+.filters input, .filters select, .modal-card textarea, .modal-card input { width: 100%; border: 1px solid var(--line); border-radius: 9px; padding: 10px; background: white; color: var(--text); }
+.payment-list { display: grid; gap: 10px; }
+.payment-row { display: grid; grid-template-columns: minmax(210px, 1.25fr) minmax(210px, 1fr) 130px 170px minmax(240px, auto); gap: 14px; align-items: center; border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+.payment-row small, .payment-row span { display: block; color: var(--muted); margin-top: 4px; }
+.payment-row b { color: var(--primary-dark); }
+.status { display: inline-block !important; width: fit-content; border-radius: 999px; padding: 6px 10px; font-weight: 900; font-size: 12px; }
+.status.paid { background: #eaf7ef; color: var(--success); }
+.status.failed { background: #fff0f0; color: #b42318; }
+.status.processing { background: #eef6ff; color: var(--primary); }
+.status.pending { background: #fff6df; color: #8a5a00; }
+.status.refunded { background: #fff0f0; color: #8b2c2c; }
+.failure { color: #b42318 !important; max-width: 240px; }
+.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; }
+.actions .btn { min-height: 36px; padding: 7px 10px; font-size: 11px; }
+.btn-paypal { background: #ffc439; color: #111820; border-color: #e3a900; }
+.btn-cash { background: #16794b; color: white; border-color: #12663f; }
+.btn-refund { background: #a43232; color: white; border-color: #842727; }
+.refund-detail { color: #a43232 !important; font-weight: 800; }
+.empty { padding: 36px; text-align: center; border: 1px dashed var(--line); border-radius: 12px; color: var(--muted); }
+.pager { display: flex; justify-content: center; align-items: center; gap: 12px; margin-top: 16px; color: var(--muted); }
+.modal-backdrop { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 18px; background: rgba(15, 28, 40, .58); }
+.modal-card { width: min(560px, 100%); border-radius: 14px; background: white; padding: 22px; box-shadow: 0 22px 60px rgba(0,0,0,.25); }
+.modal-card p { color: var(--muted); line-height: 1.5; }
+.modal-card textarea { min-height: 92px; resize: vertical; font-family: inherit; }
+.recipient-help { display: block; margin-top: 7px; color: var(--muted); }
+.modal-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 16px; }
+@media (max-width: 1180px) { .daily-summary { grid-template-columns: 1fr 1fr; } .payment-row { grid-template-columns: 1fr 1fr; } .actions { justify-content: flex-start; grid-column: 1 / -1; } }
+@media (max-width: 700px) { .head { align-items: stretch; flex-direction: column; } .daily-summary, .filters, .payment-row { grid-template-columns: 1fr; } .actions { grid-column: auto; } .actions .btn { flex: 1 1 130px; } .modal-actions { flex-direction: column-reverse; } }

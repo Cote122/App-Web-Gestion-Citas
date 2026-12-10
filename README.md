@@ -104,6 +104,8 @@ dotnet run
 
 API local: `http://localhost:5099`
 
+Para probar pagos, configura las credenciales de PayPal Sandbox con User Secrets. Consulta [Pagos con PayPal Sandbox y Caja](docs/PAYPAL_PAYMENTS.md); nunca coloques el `ClientSecret` en Angular ni en archivos versionados.
+
 Health check:
 
 ```text

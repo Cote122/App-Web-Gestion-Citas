@@ -22,6 +22,7 @@ public record AppointmentDto(
     string AttendanceStatus,
     DateTimeOffset? AttendanceRequestedAt,
     DateTimeOffset? AttendanceRespondedAt,
+    PaymentSummaryDto? Payment = null,
     ReschedulingDto? Rescheduling = null);
 
 public record WaitlistItemDto(

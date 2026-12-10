@@ -48,6 +48,10 @@
 
           <div class="row-actions" *ngIf="isActive(item)">
             <button class="btn btn-secondary" type="button" (click)="documentsAppointment = item">Documentos</button>
+            <button *ngIf="item.attendanceStatus === 'Confirmada' && item.payment"
+                    class="btn btn-payment" type="button" (click)="openPayment(item)">
+              {{ item.payment.status === 'Pagado' ? 'Ver pago' : 'Pagar cita' }}
+            </button>
             <button class="btn btn-secondary" (click)="reschedule(item)" [disabled]="!item.rescheduling?.canReschedule">
               Reprogramar
             </button>
@@ -64,7 +68,7 @@
             <ng-template #unavailableHistory><small>No se pudo validar el historial de reprogramaciones.</small></ng-template>
           </div>
 
-          <div class="attendance-panel" *ngIf="item.attendanceRequestedAt">
+          <div class="attendance-panel" *ngIf="isActive(item)">
             <div>
               <small>Confirmación de asistencia</small>
               <b class="attendance-state" [ngClass]="attendanceClass(item)">
@@ -78,7 +82,7 @@
             <div class="attendance-actions" *ngIf="canRespondAttendance(item)">
               <button class="btn btn-primary"
                       (click)="requestAttendanceResponse(item, 'Confirmada')">
-                Sí, asistiré
+                {{ item.payment ? 'Continuar con el pago' : 'Sí, asistiré' }}
               </button>
               <button class="btn btn-secondary"
                       (click)="requestAttendanceResponse(item, 'NoAsistira')">
@@ -86,6 +90,7 @@
               </button>
             </div>
           </div>
+
         </article>
       </div>
 
@@ -251,6 +256,99 @@
   [canUpload]="appointment.status === 'Confirmada' || appointment.status === 'Atendida'"
   (closed)="documentsAppointment = undefined">
 </app-medical-documents>
+
+<div class="payment-modal-backdrop" *ngIf="paymentAppointment as appointment" (click)="closePayment()">
+  <section class="payment-modal" role="dialog" aria-modal="true" aria-labelledby="payment-modal-title"
+           (click)="$event.stopPropagation()">
+    <div class="payment-modal-head">
+      <div>
+        <small>PAGO DE CITA</small>
+        <h3 id="payment-modal-title">{{ appointment.specialty }}</h3>
+        <span>{{ appointment.code }}</span>
+      </div>
+      <button type="button" class="payment-modal-close" aria-label="Cerrar pago"
+              [disabled]="!!processingPaymentId" (click)="closePayment()">×</button>
+    </div>
+
+    <div class="payment-summary">
+      <div><small>Profesional</small><b>{{ appointment.professional }}</b></div>
+      <div><small>Fecha y hora</small><b>{{ appointment.startAt | date:'dd/MM/yyyy HH:mm':'-0500' }}</b></div>
+      <div><small>Precio de la cita</small><b>{{ appointment.payment?.currency }} {{ appointment.payment?.amount | number:'1.2-2' }}</b></div>
+      <div><small>Estado</small><b [ngClass]="paymentClass(appointment)">{{ paymentLabel(appointment) }}</b></div>
+    </div>
+
+    <div class="payment-result paid" *ngIf="appointment.payment?.status === 'Pagado'">
+      <b>Pago confirmado</b>
+      <span>Comprobante: {{ appointment.payment?.receiptNumber }}</span>
+      <small *ngIf="appointment.payment?.paidAt">Registrado: {{ appointment.payment?.paidAt | date:'dd/MM/yyyy HH:mm':'-0500' }}</small>
+    </div>
+
+    <div class="payment-result failed" *ngIf="appointment.payment?.failureReason">
+      <b>No se pudo completar el último intento</b>
+      <span>{{ appointment.payment?.failureReason }}</span>
+    </div>
+
+    <section class="expanded-checkout" *ngIf="appointment.payment?.canPay">
+      <p class="payment-help">
+        Elige cómo deseas pagar. Los datos de tarjeta se ingresan en campos seguros alojados por PayPal y no se guardan en esta aplicación.
+      </p>
+
+      <div class="currency-conversion">
+        <div><small>Precio en la web</small><b>{{ appointment.payment?.currency }} {{ appointment.payment?.amount | number:'1.2-2' }}</b></div>
+        <span aria-hidden="true">→</span>
+        <div><small>PayPal cobrará</small><b>{{ appointment.payment?.payPalCurrency }} {{ appointment.payment?.payPalAmount | number:'1.2-2' }}</b></div>
+        <small>Tipo de cambio: 1 USD = S/ {{ appointment.payment?.exchangeRate | number:'1.2-4' }}</small>
+      </div>
+
+      <div class="paypal-loading" *ngIf="paypalLoading">Cargando PayPal Sandbox...</div>
+      <div class="checkout-error" role="alert" *ngIf="paypalError">{{ paypalError }}</div>
+
+      <div class="payment-options" *ngIf="paymentMode === 'options' && !paypalLoading">
+        <article class="payment-option">
+          <div class="payment-option-title"><span>1</span><b>Pagar con PayPal</b></div>
+          <div id="patient-paypal-button-container" class="paypal-button-host" *ngIf="paypalEligible"></div>
+          <small *ngIf="!paypalEligible">PayPal no está disponible para esta sesión Sandbox.</small>
+        </article>
+
+        <article class="payment-option">
+          <div class="payment-option-title"><span>2</span><b>Pagar con tarjeta</b></div>
+          <p>Tarjeta de crédito o débito procesada directamente por PayPal.</p>
+          <button class="btn btn-card" type="button" [disabled]="!cardEligible || !!processingPaymentId"
+                  (click)="showCardPayment()">
+            Ingresar tarjeta
+          </button>
+          <small *ngIf="!cardEligible">Requiere activar Expanded Credit and Debit Card Payments en la app Sandbox.</small>
+        </article>
+      </div>
+
+      <div class="card-checkout" *ngIf="paymentMode === 'card'">
+        <div class="card-checkout-head">
+          <div><small>OPCIÓN 2</small><b>Pagar con tarjeta</b></div>
+          <button class="btn btn-secondary" type="button" [disabled]="!!processingPaymentId" (click)="showPaymentOptions()">Volver</button>
+        </div>
+        <label>Número de tarjeta<div id="paypal-card-fields-number" class="paypal-card-field"></div></label>
+        <div class="card-field-row">
+          <label>Vencimiento<div id="paypal-card-fields-expiry" class="paypal-card-field"></div></label>
+          <label>CVV<div id="paypal-card-fields-cvv" class="paypal-card-field"></div></label>
+        </div>
+        <label>Código postal (opcional)
+          <input class="card-postal-code" type="text" maxlength="12" autocomplete="postal-code"
+                 [(ngModel)]="cardPostalCode" placeholder="Ej. 15074">
+        </label>
+        <button class="btn btn-card card-submit" type="button"
+                [disabled]="!cardFieldsReady || !!processingPaymentId" (click)="submitCardPayment()">
+          {{ processingPaymentId === appointment.id ? 'Procesando...' : 'Confirmar pago con tarjeta' }}
+        </button>
+      </div>
+    </section>
+
+    <div class="payment-modal-actions">
+      <button class="btn btn-secondary" type="button" [disabled]="!!processingPaymentId" (click)="closePayment()">
+        {{ appointment.payment?.status === 'Pagado' ? 'Cerrar' : '3. Cancelar' }}
+      </button>
+    </div>
+  </section>
+</div>
 
 <app-confirm-modal
   *ngIf="appointmentToCancel"
