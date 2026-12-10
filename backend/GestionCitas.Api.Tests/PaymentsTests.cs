@@ -179,6 +179,7 @@ public class PaymentsTests
         var resend = await service.ResendPaymentReceiptAsync(
             appointment.Payment.Id, cashier.Id, "alternate@example.test");
         Assert.Null(resend.Error);
+        Assert.False(resend.IsRefund);
         Assert.Equal("alternate@example.test", resend.Email);
         var receiptEmails = await db.NotificationOutbox
             .Where(x => x.Type.StartsWith("PaymentConfirmationReceipt"))
@@ -279,6 +280,21 @@ public class PaymentsTests
             x => x.Type == "PaymentRefundConfirmation")).Body);
         Assert.Single(await db.AppointmentAuditLogs.Where(x => x.EventType == "PaymentRefunded").ToListAsync());
 
+        var resend = await service.ResendPaymentReceiptAsync(
+            appointment.Payment.Id, cashier.Id, "refund-copy@example.test");
+        Assert.Null(resend.Error);
+        Assert.True(resend.IsRefund);
+        Assert.Equal("refund-copy@example.test", resend.Email);
+        var refundEmails = await db.NotificationOutbox
+            .Where(x => x.Type.StartsWith("PaymentRefundConfirmation"))
+            .OrderBy(x => x.CreatedAt)
+            .ToListAsync();
+        Assert.Equal(2, refundEmails.Count);
+        Assert.Equal("refund-copy@example.test", refundEmails[1].RecipientEmail);
+        Assert.Contains(refund.RefundNumber, refundEmails[1].Body);
+        Assert.Single(await db.AppointmentAuditLogs
+            .Where(x => x.EventType == "PaymentRefundReceiptResent").ToListAsync());
+
         var duplicate = await service.RefundPaymentAsync(
             appointment.Payment.Id, cashier.Id, "Otro motivo");
         Assert.Equal("Este pago ya fue extornado.", duplicate.Error);
@@ -312,6 +328,7 @@ public class PaymentsTests
             Reason = "Prueba de reporte",
             RequestedByCashier = cashier,
             RequestedByCashierId = cashier.Id,
+            RequestedAt = paidAt,
             CompletedAt = paidAt
         };
         db.Payments.AddRange(
@@ -336,6 +353,11 @@ public class PaymentsTests
         Assert.Equal(60m, adminReport.NetTotal);
         Assert.Equal(3, adminReport.PaymentsCount);
         Assert.Single(adminReport.CashByCashier);
+        var history = Assert.Single(adminReport.Refunds);
+        Assert.Equal("EXT-TEST-0001", history.RefundNumber);
+        Assert.Equal(cashier.Id, history.CashierId);
+        Assert.Equal("Caja Reporte", history.Cashier);
+        Assert.Equal("Prueba de reporte", history.Reason);
     }
 
     private static Payment PaidPayment(

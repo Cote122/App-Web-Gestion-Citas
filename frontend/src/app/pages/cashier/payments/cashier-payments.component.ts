@@ -134,8 +134,10 @@ export class CashierPaymentsComponent implements OnInit {
         next: result => {
           this.receiptPayment = undefined;
           this.showAlert(
-            'Constancia agregada a la cola',
-            `La confirmación de pago se enviará a ${result.email}.`
+            result.type === 'Refund'
+              ? 'Constancia de devolución agregada a la cola'
+              : 'Constancia de pago agregada a la cola',
+            `${result.message} Se enviará a ${result.email}.`
           );
         },
         error: error => this.showAlert(

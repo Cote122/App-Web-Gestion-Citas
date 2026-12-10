@@ -111,7 +111,9 @@ Caja puede realizar un **extorno total** de cualquier pago confirmado. No se adm
 - Para efectivo, Caja debe confirmar en el popup que ya entregó al paciente el importe completo en soles.
 - El motivo es obligatorio y cada pago admite un único extorno. Si PayPal devuelve un error, el mismo registro puede reintentarse de forma segura sin crear una segunda devolución.
 - Al completarse, la asistencia cambia a **No asistirá**, se registra auditoría y se encola una constancia de devolución por correo.
+- Cuando el pago ya fue extornado, Caja muestra **Reenviar devolución** en lugar de reenviar la constancia de pago. Se puede conservar el correo del paciente o indicar otro destinatario y el reenvío también queda auditado.
 - El evento `PAYMENT.CAPTURE.REFUNDED` permite completar automáticamente una devolución que PayPal hubiera dejado pendiente.
+- El reporte del Administrador incluye un historial de todas las solicitudes de extorno del período —completadas, pendientes o fallidas— con identificadores, paciente, canal, importe, usuario de Caja, fecha, motivo y referencia de PayPal.
 
 La constancia de extorno también es interna para la demostración y no constituye una nota de crédito electrónica SUNAT.
 

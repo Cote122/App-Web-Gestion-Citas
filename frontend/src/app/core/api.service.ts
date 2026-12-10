@@ -145,7 +145,7 @@ export class ApiService {
   }
 
   cashierResendPaymentReceipt(paymentId: string, email: string) {
-    return this.http.post<{ message: string; email: string }>(
+    return this.http.post<{ message: string; email: string; type: 'Payment' | 'Refund' }>(
       `/api/cashier/payments/${paymentId}/receipt-email`, { email });
   }
 

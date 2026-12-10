@@ -64,7 +64,9 @@
         <button *ngIf="item.status !== 'Pagado'" class="btn btn-cash" type="button"
                 (click)="requestCash(item)" [disabled]="processingId === item.id">Registrar efectivo</button>
         <button *ngIf="item.status === 'Pagado'" class="btn btn-secondary" type="button"
-                (click)="requestReceiptResend(item)" [disabled]="processingId === item.id">Reenviar constancia</button>
+                (click)="requestReceiptResend(item)" [disabled]="processingId === item.id">
+          {{ item.refundStatus === 'Completado' ? 'Reenviar devolución' : 'Reenviar constancia' }}
+        </button>
         <button *ngIf="item.status === 'Pagado' && item.refundStatus !== 'Completado' && item.refundStatus !== 'Pendiente'"
                 class="btn btn-refund" type="button" (click)="requestRefund(item)"
                 [disabled]="processingId === item.id">
@@ -133,8 +135,11 @@
 
 <div class="modal-backdrop" *ngIf="receiptPayment as payment">
   <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="receipt-title">
-    <h3 id="receipt-title">Reenviar constancia de pago</h3>
-    <p>La constancia {{ payment.receiptNumber }} se agregará nuevamente a la cola de correos.</p>
+    <h3 id="receipt-title">
+      {{ payment.refundStatus === 'Completado' ? 'Reenviar constancia de devolución' : 'Reenviar constancia de pago' }}
+    </h3>
+    <p *ngIf="payment.refundStatus === 'Completado'">La devolución {{ payment.refundNumber }} se agregará nuevamente a la cola de correos.</p>
+    <p *ngIf="payment.refundStatus !== 'Completado'">La constancia {{ payment.receiptNumber }} se agregará nuevamente a la cola de correos.</p>
     <label>Correo destinatario
       <input type="email" maxlength="200" [(ngModel)]="receiptEmail"
              placeholder="correo@ejemplo.com" autocomplete="email">
@@ -143,7 +148,9 @@
     <div class="modal-actions">
       <button class="btn btn-secondary" type="button" (click)="receiptPayment = undefined">Cancelar</button>
       <button class="btn btn-primary" type="button" (click)="confirmReceiptResend()"
-              [disabled]="processingId === payment.id || !receiptEmail.trim()">Reenviar constancia</button>
+              [disabled]="processingId === payment.id || !receiptEmail.trim()">
+        {{ payment.refundStatus === 'Completado' ? 'Reenviar devolución' : 'Reenviar constancia' }}
+      </button>
     </div>
   </section>
 </div>

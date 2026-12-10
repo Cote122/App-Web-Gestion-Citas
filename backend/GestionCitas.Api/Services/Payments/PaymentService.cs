@@ -428,7 +428,7 @@ public class PaymentService(
         return (ToCashierDto(payment), null);
     }
 
-    public async Task<(string? Email, string? Error)> ResendPaymentReceiptAsync(
+    public async Task<(string? Email, bool IsRefund, string? Error)> ResendPaymentReceiptAsync(
         Guid paymentId,
         Guid cashierId,
         string? email,
@@ -436,39 +436,49 @@ public class PaymentService(
     {
         var payment = await PaymentQuery().FirstOrDefaultAsync(
             x => x.Id == paymentId, cancellationToken);
-        if (payment is null) return (null, "Pago no encontrado.");
+        if (payment is null) return (null, false, "Pago no encontrado.");
         if (payment.Status != PaymentStatus.Pagado || string.IsNullOrWhiteSpace(payment.ReceiptNumber))
-            return (null, "La constancia solo puede reenviarse cuando el pago está confirmado.");
+            return (null, false, "La constancia solo puede reenviarse cuando el pago está confirmado.");
 
         var recipient = string.IsNullOrWhiteSpace(email)
             ? payment.Appointment.Patient.Email.Trim()
             : email.Trim();
         if (recipient.Length > 200 || !MailAddress.TryCreate(recipient, out _))
-            return (null, "Ingresa un correo destinatario válido.");
+            return (null, false, "Ingresa un correo destinatario válido.");
 
-        var attempt = payment.Channel == PaymentChannel.Efectivo
-            ? null
-            : payment.Attempts
-                .Where(x => x.Status == PaymentAttemptStatus.Capturado)
-                .OrderByDescending(x => x.AttemptNumber)
-                .FirstOrDefault();
-        var notificationType =
-            $"PaymentConfirmationReceiptResend-{Guid.NewGuid().ToString("N")[..12]}";
-        db.NotificationOutbox.Add(BuildPaymentReceiptNotification(
-            payment, attempt, recipient, notificationType));
+        var isRefund = payment.Refund?.Status == PaymentRefundStatus.Completado;
+        if (isRefund)
+        {
+            var notificationType = $"PaymentRefundConfirmationResend-{Guid.NewGuid().ToString("N")[..12]}";
+            db.NotificationOutbox.Add(BuildRefundNotification(
+                payment, payment.Refund!, recipient, notificationType));
+        }
+        else
+        {
+            var attempt = payment.Channel == PaymentChannel.Efectivo
+                ? null
+                : payment.Attempts
+                    .Where(x => x.Status == PaymentAttemptStatus.Capturado)
+                    .OrderByDescending(x => x.AttemptNumber)
+                    .FirstOrDefault();
+            var notificationType = $"PaymentConfirmationReceiptResend-{Guid.NewGuid().ToString("N")[..12]}";
+            db.NotificationOutbox.Add(BuildPaymentReceiptNotification(
+                payment, attempt, recipient, notificationType));
+        }
         db.AppointmentAuditLogs.Add(new AppointmentAuditLog
         {
             AppointmentId = payment.AppointmentId,
             PatientId = payment.Appointment.PatientId,
-            EventType = "PaymentReceiptResent",
+            EventType = isRefund ? "PaymentRefundReceiptResent" : "PaymentReceiptResent",
             PreviousSlotId = payment.Appointment.SlotId,
             Details =
-                $"Caja solicitó el reenvío de la constancia {payment.ReceiptNumber} " +
+                $"Caja solicitó el reenvío de la constancia " +
+                $"{(isRefund ? payment.Refund!.RefundNumber : payment.ReceiptNumber)} " +
                 $"al correo {recipient}. Usuario de Caja: {cashierId}."
         });
 
         await db.SaveChangesAsync(cancellationToken);
-        return (recipient, null);
+        return (recipient, isRefund, null);
     }
 
     public async Task<(CashierPaymentDto? Payment, string? Error)> RefundPaymentAsync(
@@ -806,7 +816,11 @@ public class PaymentService(
         db.NotificationOutbox.Add(BuildRefundNotification(payment, refund));
     }
 
-    private static NotificationOutbox BuildRefundNotification(Payment payment, PaymentRefund refund)
+    private static NotificationOutbox BuildRefundNotification(
+        Payment payment,
+        PaymentRefund refund,
+        string? recipientEmail = null,
+        string notificationType = "PaymentRefundConfirmation")
     {
         var appointment = payment.Appointment;
         var providerAmount = refund.ProviderAmount.HasValue
@@ -817,8 +831,8 @@ public class PaymentService(
         {
             RecipientUserId = appointment.PatientId,
             RelatedAppointmentId = appointment.Id,
-            RecipientEmail = appointment.Patient.Email,
-            Type = "PaymentRefundConfirmation",
+            RecipientEmail = recipientEmail ?? appointment.Patient.Email,
+            Type = notificationType,
             Subject = $"Devolución confirmada - {appointment.Code}",
             Body =
                 $"<div style=\"font-family:Arial,sans-serif;max-width:620px;color:#243447\">" +

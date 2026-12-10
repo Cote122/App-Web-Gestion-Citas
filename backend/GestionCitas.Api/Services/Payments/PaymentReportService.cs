@@ -80,10 +80,37 @@ public class PaymentReportService(AppDbContext db)
                 returned.Count, refunded, gross - refunded);
         }).OrderByDescending(x => x.CashNetTotal).ToList();
 
+        var refundEntities = await db.PaymentRefunds.AsNoTracking()
+            .Include(x => x.Payment).ThenInclude(x => x.Appointment).ThenInclude(x => x.Patient)
+            .Include(x => x.RequestedByCashier)
+            .Where(x => x.RequestedAt >= from && x.RequestedAt < to)
+            .OrderByDescending(x => x.RequestedAt)
+            .ToListAsync(cancellationToken);
+        var refundHistory = refundEntities.Select(x => new PaymentRefundHistoryDto(
+            x.Id,
+            x.RefundNumber,
+            x.PaymentId,
+            x.Payment.ReceiptNumber,
+            x.Payment.AppointmentId,
+            x.Payment.Appointment.Code,
+            x.Payment.Appointment.Patient.FullName,
+            x.Payment.Appointment.Patient.Dni,
+            x.Amount,
+            x.Currency,
+            x.Payment.Channel.ToString(),
+            x.Status.ToString(),
+            x.Reason,
+            x.FailureReason,
+            x.ProviderRefundId,
+            x.RequestedByCashierId,
+            x.RequestedByCashier.FullName,
+            x.RequestedAt,
+            x.CompletedAt)).ToList();
+
         var total = payments.Sum(x => x.Amount);
         var refundTotal = refunds.Sum(x => x.Amount);
         return new AdminPaymentReportDto(fromDate, toDate, currency, payments.Count, total,
-            refundTotal, total - refundTotal, byChannel, byDay, cashByCashier);
+            refundTotal, total - refundTotal, byChannel, byDay, cashByCashier, refundHistory);
     }
 
     private IQueryable<PaymentReportRow> PaidRows(DateTimeOffset from, DateTimeOffset to) =>

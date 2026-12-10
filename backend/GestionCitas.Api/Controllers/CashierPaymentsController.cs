@@ -58,11 +58,18 @@ public class CashierPaymentsController(
         ResendPaymentReceiptRequest request,
         CancellationToken cancellationToken)
     {
-        var (email, error) = await payments.ResendPaymentReceiptAsync(
+        var (email, isRefund, error) = await payments.ResendPaymentReceiptAsync(
             id, CurrentUserId(), request.Email, cancellationToken);
         return email is null
             ? BadRequest(new { message = error })
-            : Ok(new { message = "La constancia fue agregada a la cola de correos.", email });
+            : Ok(new
+            {
+                message = isRefund
+                    ? "La constancia de devolución fue agregada a la cola de correos."
+                    : "La constancia de pago fue agregada a la cola de correos.",
+                email,
+                type = isRefund ? "Refund" : "Payment"
+            });
     }
 
     [HttpPost("{id:guid}/refund")]

@@ -19,6 +19,17 @@ h2, h3 { margin: 0; color: var(--primary-dark); }
 .totals b { display: block; margin: 7px 0 4px; color: var(--primary-dark); font-size: 21px; }
 .report-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); gap: 20px; }
 .report-grid h3 { margin-bottom: 10px; }
+.refund-history { margin-top: 24px; }
+.refund-history > p { color: var(--muted); margin: 5px 0 12px; }
+.refund-table { min-width: 1380px; }
+.refund-table td { vertical-align: top; }
+.refund-table small { display: block; margin-top: 4px; color: var(--muted); font-size: 11px; }
+.refund-table .comment { white-space: normal; min-width: 220px; max-width: 340px; }
+.refund-status { display: inline-block; border-radius: 999px; padding: 5px 9px; font-size: 11px; font-weight: 900; }
+.refund-status.completado { background: #eaf7ef; color: #16794b; }
+.refund-status.pendiente { background: #fff6df; color: #8a5a00; }
+.refund-status.fallido { background: #fff0f0; color: #b42318; }
+.refund-table .failure { color: #b42318; white-space: normal; max-width: 220px; }
 .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 11px; }
 table { width: 100%; border-collapse: collapse; min-width: 560px; }
 th, td { padding: 11px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }

@@ -65,6 +65,34 @@
         <ng-template #noCash><p class="empty">No se registraron pagos en efectivo.</p></ng-template>
       </div>
     </section>
+
+    <section class="refund-history">
+      <h3>Seguimiento de extornos</h3>
+      <p>Incluye todas las solicitudes del período: completadas, pendientes y fallidas.</p>
+      <div class="table-wrap" *ngIf="data.refunds.length; else noRefunds">
+        <table class="refund-table">
+          <thead>
+            <tr>
+              <th>Extorno</th><th>Paciente / cita</th><th>Importe</th><th>Estado</th>
+              <th>Usuario de Caja</th><th>Fecha</th><th>Comentario</th><th>Referencia PayPal</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let refund of data.refunds">
+              <td><b>{{ refund.refundNumber }}</b><small>ID: {{ refund.refundId }}</small><small>Pago: {{ refund.receiptNumber || refund.paymentId }}</small></td>
+              <td><b>{{ refund.patient }}</b><small>DNI {{ refund.patientDni }}</small><small>{{ refund.appointmentCode }}</small></td>
+              <td><b>{{ refund.currency }} {{ refund.amount | number:'1.2-2' }}</b><small>{{ channelLabel(refund.channel) }}</small></td>
+              <td><span class="refund-status" [ngClass]="refund.status.toLowerCase()">{{ refundStatusLabel(refund.status) }}</span><small class="failure" *ngIf="refund.failureReason">{{ refund.failureReason }}</small></td>
+              <td><b>{{ refund.cashier }}</b><small>ID: {{ refund.cashierId }}</small></td>
+              <td><b>{{ refund.requestedAt | date:'dd/MM/yyyy HH:mm':'-0500' }}</b><small *ngIf="refund.completedAt">Completado: {{ refund.completedAt | date:'dd/MM/yyyy HH:mm':'-0500' }}</small></td>
+              <td class="comment">{{ refund.reason }}</td>
+              <td>{{ refund.providerRefundId || 'No aplica' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <ng-template #noRefunds><p class="empty">No se registraron extornos en este período.</p></ng-template>
+    </section>
   </ng-container>
 </section>
 

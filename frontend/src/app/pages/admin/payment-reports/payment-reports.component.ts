@@ -69,6 +69,19 @@ export class PaymentReportsComponent implements OnInit {
     return this.report?.byChannel.find(x => x.channel === channel)?.netTotal ?? 0;
   }
 
+  refundStatusLabel(status: 'Pendiente' | 'Completado' | 'Fallido'): string {
+    if (status === 'Completado') return 'Completado';
+    if (status === 'Fallido') return 'Fallido';
+    return 'Pendiente';
+  }
+
+  channelLabel(channel: PaymentChannel): string {
+    if (channel === 'Tarjeta') return 'Tarjeta vía PayPal';
+    if (channel === 'PayPal') return 'Cuenta PayPal';
+    if (channel === 'Efectivo') return 'Efectivo';
+    return channel;
+  }
+
   formatDate(value: string): string {
     const [year, month, day] = value.split('-');
     return `${day}/${month}/${year}`;

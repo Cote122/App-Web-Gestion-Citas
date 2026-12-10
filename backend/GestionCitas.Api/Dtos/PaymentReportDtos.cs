@@ -39,6 +39,27 @@ public record CashierRevenueDto(
     decimal CashRefundTotal,
     decimal CashNetTotal);
 
+public record PaymentRefundHistoryDto(
+    Guid RefundId,
+    string RefundNumber,
+    Guid PaymentId,
+    string? ReceiptNumber,
+    Guid AppointmentId,
+    string AppointmentCode,
+    string Patient,
+    string PatientDni,
+    decimal Amount,
+    string Currency,
+    string Channel,
+    string Status,
+    string Reason,
+    string? FailureReason,
+    string? ProviderRefundId,
+    Guid CashierId,
+    string Cashier,
+    DateTimeOffset RequestedAt,
+    DateTimeOffset? CompletedAt);
+
 public record AdminPaymentReportDto(
     DateOnly From,
     DateOnly To,
@@ -49,4 +70,5 @@ public record AdminPaymentReportDto(
     decimal NetTotal,
     IReadOnlyList<PaymentChannelSummaryDto> ByChannel,
     IReadOnlyList<DailyRevenueDto> ByDay,
-    IReadOnlyList<CashierRevenueDto> CashByCashier);
+    IReadOnlyList<CashierRevenueDto> CashByCashier,
+    IReadOnlyList<PaymentRefundHistoryDto> Refunds);

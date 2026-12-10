@@ -289,6 +289,28 @@ export interface CashierRevenue {
   cashNetTotal: number;
 }
 
+export interface PaymentRefundHistory {
+  refundId: string;
+  refundNumber: string;
+  paymentId: string;
+  receiptNumber?: string | null;
+  appointmentId: string;
+  appointmentCode: string;
+  patient: string;
+  patientDni: string;
+  amount: number;
+  currency: string;
+  channel: PaymentChannel;
+  status: 'Pendiente' | 'Completado' | 'Fallido';
+  reason: string;
+  failureReason?: string | null;
+  providerRefundId?: string | null;
+  cashierId: string;
+  cashier: string;
+  requestedAt: string;
+  completedAt?: string | null;
+}
+
 export interface AdminPaymentReport {
   from: string;
   to: string;
@@ -300,6 +322,7 @@ export interface AdminPaymentReport {
   byChannel: PaymentChannelSummary[];
   byDay: DailyRevenue[];
   cashByCashier: CashierRevenue[];
+  refunds: PaymentRefundHistory[];
 }
 
 export interface Appointment {
