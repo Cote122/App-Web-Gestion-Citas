@@ -24,6 +24,7 @@ export class PrescriptionsComponent implements OnInit {
   indications: PatientIndication[] = [];
   selected?: Prescription;
   selectedIndication?: PatientIndication;
+  showIndicationsTab = false;
   creating = false;
   canIssue = false;
   loading = false;
@@ -120,6 +121,12 @@ export class PrescriptionsComponent implements OnInit {
       next: updated => { this.selected = updated; this.prescriptions = this.prescriptions.map(x => x.id === updated.id ? updated : x); this.success = 'Receta anulada. El registro se conserva en el historial del profesional.'; },
       error: error => this.showError(error)
     });
+  }
+  closeDrawer(): void {
+    if (this.busy) return;
+    this.selected = undefined;
+    this.selectedIndication = undefined;
+    this.creating = false;
   }
   private showError(error: any): void {
     this.alertMessage = error?.error?.message ?? (error?.status === 404 ? 'Receta o indicación no disponible o sin permiso de acceso.' : 'No se pudo completar la operación. Intenta nuevamente.');

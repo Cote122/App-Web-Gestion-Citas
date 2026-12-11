@@ -1,7 +1,7 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, inject, OnInit } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
@@ -47,6 +47,10 @@ export class AgendaComponent implements OnInit {
   error = '';
   successMessage = '';
 
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
+  activeTab: 'confirmed' | 'attended' | 'other' = 'confirmed';
+
   constructor(private readonly api: ApiService, private readonly auth: AuthService) {}
 
   ngOnInit(): void {
@@ -64,6 +68,13 @@ export class AgendaComponent implements OnInit {
         this.clampPages();
       },
       error: error => this.error = error?.error?.message ?? 'No se pudo consultar la agenda.'
+    });
+
+    this.route.queryParamMap.subscribe(params => {
+      const tab = params.get('tab');
+      if (tab === 'confirmed' || tab === 'attended' || tab === 'other') {
+        this.activeTab = tab;
+      }
     });
   }
 
@@ -87,6 +98,16 @@ export class AgendaComponent implements OnInit {
       error: err => this.error = err?.error?.message || 'Error al cargar horarios disponibles.'
     });
   }
+
+  setTab(tab: 'confirmed' | 'attended' | 'other'): void {
+  this.activeTab = tab;
+  this.router.navigate([], {
+    relativeTo: this.route,
+    queryParams: { tab },
+    queryParamsHandling: 'merge',
+    replaceUrl: true
+  });
+}
 
   groupSlotsByDate(slots: any[]): void {
     const map = new Map<string, any[]>();
@@ -254,6 +275,7 @@ export class AgendaComponent implements OnInit {
     this.displayedMonth = new Date(Date.UTC(year, month - 1 + delta, 1)).toISOString().slice(0, 7);
   }
   selectDay(date: string): void {
+    if (!this.confirmedAppointments.length && this.attendedAppointments.length) this.activeTab = 'attended';
     this.selectedDay = this.selectedDay === date ? null : date;
     this.resetPages();
   }
