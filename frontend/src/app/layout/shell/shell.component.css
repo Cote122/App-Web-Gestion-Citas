@@ -20,17 +20,157 @@ header p { margin: 4px 0 0; color: #5b6d80; font-weight: 600; }
 .identity small { display: block; color: #5b6d80; font-weight: 600; }
 .content { padding: 0 26px 30px; }
 .menu-toggle, .menu-close, .menu-overlay { display: none; }
+.identity-info {
+  min-width: 0;
+}
+
+.identity-info b {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 @media (max-width: 780px) {
-  .shell { display: block; }
-  aside { position: fixed; inset: 0 auto 0 0; z-index: 101; width: min(290px, 86vw); overflow-y: auto; transform: translateX(-105%); transition: transform .2s; box-shadow: 6px 0 22px rgba(0,0,0,.14); }
-  aside.open { transform: translateX(0); }
-  .menu-overlay { display: block; position: fixed; inset: 0; background: rgba(5,25,45,.55); z-index: 100; border: 0; width: 100%; }
-  .menu-close { display: block; position: absolute; top: 14px; right: 12px; background: transparent; color: white; border: 0; font-size: 20px; }
-  .menu-toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; }
-  .logout { margin-top: auto; }
-  header { align-items: flex-start; flex-wrap: wrap; padding: 14px; }
-  header h1 { font-size: 18px; }
-  header p { font-size: 12px; }
-  .identity { max-width: 100%; }
-  .content { padding: 0 12px 24px; }
+  .shell {
+    display: block;
+  }
+
+  aside {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 101;
+    width: min(290px, 86vw);
+    overflow-y: auto;
+    transform: translateX(-105%);
+    transition: transform .2s;
+    box-shadow: 6px 0 22px rgba(0,0,0,.14);
+  }
+
+  aside.open {
+    transform: translateX(0);
+  }
+
+  .menu-overlay {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(5,25,45,.55);
+    z-index: 100;
+    border: 0;
+    width: 100%;
+  }
+
+  .menu-close {
+    display: block;
+    position: absolute;
+    top: 14px;
+    right: 12px;
+    background: transparent;
+    color: white;
+    border: 0;
+    font-size: 20px;
+  }
+
+  /* Cabecera móvil */
+  header {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 12px 8px;
+    padding: 12px 14px;
+    min-height: auto;
+  }
+
+  /* Menú: primera columna */
+  .menu-toggle {
+    display: inline-flex;
+    grid-column: 1;
+    grid-row: 1;
+    align-items: center;
+    justify-self: start;
+    gap: 6px;
+    min-height: 40px;
+    padding: 8px 12px;
+    white-space: nowrap;
+  }
+
+  /* Identificador: misma fila que Menú */
+  .identity {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    min-width: 0;
+    max-width: 100%;
+    padding: 5px 9px;
+    gap: 7px;
+  }
+
+  .avatar {
+    width: 34px;
+    height: 34px;
+    flex-shrink: 0;
+  }
+
+  .identity-info b {
+    font-size: 12px;
+  }
+
+  .identity-info small {
+    font-size: 11px;
+  }
+
+  /* Título: segunda fila completa */
+  .page-heading {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    min-width: 0;
+  }
+
+  header h1 {
+    font-size: 18px;
+    line-height: 1.3;
+  }
+
+  header p {
+    font-size: 12px;
+  }
+
+  .logout {
+    margin-top: auto;
+  }
+
+  .content {
+    padding: 0 12px 24px;
+  }
+}
+
+/* Pantallas especialmente estrechas */
+@media (max-width: 360px) {
+  header {
+    gap: 10px 6px;
+    padding-inline: 10px;
+  }
+
+  .menu-toggle {
+    padding: 7px 9px;
+    font-size: 12px;
+  }
+
+  .identity {
+    padding: 4px 6px;
+    gap: 5px;
+  }
+
+  .avatar {
+    width: 30px;
+    height: 30px;
+  }
+
+  .identity-info b {
+    font-size: 11px;
+  }
+
+  .identity-info small {
+    font-size: 10px;
+  }
 }

@@ -95,16 +95,18 @@
             </div>
 
             <div class="actions" (click)="$event.stopPropagation()">
-              <a class="btn btn-primary" [routerLink]="['/app/agenda/atencion', item.id]">Atender</a>
+              <a class="btn btn-primary" [routerLink]="['/app/agenda/atencion', item.id]" [queryParams]="{ from: 'agenda', tab: activeTab }" (click)="saveAgendaScrollPosition()">Atender</a>
               <button type="button" class="btn btn-secondary" (click)="documentsAppointment = item">Documentos</button>
               <a class="btn btn-secondary"
                 [routerLink]="['/app/results/appointments', item.id]"
-                [queryParams]="{ from: 'agenda', tab: activeTab }">
+                [queryParams]="{ from: 'agenda', tab: activeTab }"
+                (click)="saveAgendaScrollPosition()">
                 Resultados
               </a>
               <a class="btn btn-secondary"
                 [routerLink]="['/app/prescriptions/appointments', item.id]"
-                [queryParams]="{ from: 'agenda', tab: activeTab }">
+                [queryParams]="{ from: 'agenda', tab: activeTab }"
+                (click)="saveAgendaScrollPosition()">
                 Recetas
               </a>
               <button type="button" class="btn btn-secondary" (click)="openRescheduleModal(item)">Reprogramar</button>
@@ -140,16 +142,18 @@
             </div>
 
             <div class="actions" (click)="$event.stopPropagation()">
-              <a class="btn btn-info" [routerLink]="['/app/agenda/atencion', item.id]">Ver registro médico</a>
+              <a class="btn btn-info" [routerLink]="['/app/agenda/atencion', item.id]" [queryParams]="{ from: 'agenda', tab: activeTab }" (click)="saveAgendaScrollPosition()">Ver registro médico</a>
               <button type="button" class="btn btn-secondary" (click)="documentsAppointment = item">Documentos</button>
               <a class="btn btn-secondary"
                 [routerLink]="['/app/results/appointments', item.id]"
-                [queryParams]="{ from: 'agenda', tab: activeTab }">
+                [queryParams]="{ from: 'agenda', tab: activeTab }"
+                (click)="saveAgendaScrollPosition()">
                 Resultados
               </a>
               <a class="btn btn-secondary"
                 [routerLink]="['/app/prescriptions/appointments', item.id]"
-                [queryParams]="{ from: 'agenda', tab: activeTab }">
+                [queryParams]="{ from: 'agenda', tab: activeTab }"
+                (click)="saveAgendaScrollPosition()">
                 Recetas
               </a>
             </div>
@@ -186,12 +190,14 @@
               <button type="button" class="btn btn-secondary" (click)="documentsAppointment = item">Documentos</button>
               <a class="btn btn-secondary"
                 [routerLink]="['/app/results/appointments', item.id]"
-                [queryParams]="{ from: 'agenda', tab: activeTab }">
+                [queryParams]="{ from: 'agenda', tab: activeTab }"
+                (click)="saveAgendaScrollPosition()">
                 Resultados
               </a>
               <a class="btn btn-secondary"
                 [routerLink]="['/app/prescriptions/appointments', item.id]"
-                [queryParams]="{ from: 'agenda', tab: activeTab }">
+                [queryParams]="{ from: 'agenda', tab: activeTab }"
+                (click)="saveAgendaScrollPosition()">
                 Recetas
               </a>
             </div>

@@ -2,7 +2,14 @@
 <section class="card">
   <div class="heading">
     <div>
-      <a *ngIf="appointmentId" routerLink="/app/agenda">← Volver a mi agenda</a>
+      <button
+        *ngIf="appointmentId"
+        type="button"
+        class="btn-back"
+        (click)="goBack()"
+      >
+        ← {{ fromSource === 'agenda' ? 'Volver a mi agenda' : 'Volver' }}
+      </button>
       <h2>Recetas e indicaciones</h2>
       <p class="muted">{{ appointmentId ? 'Atención de ' + patientName : 'Consulta lo indicado por el profesional en tus atenciones.' }}</p>
     </div>

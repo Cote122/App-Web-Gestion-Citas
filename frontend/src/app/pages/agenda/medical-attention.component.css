@@ -27,19 +27,6 @@
 
 /* ENCABEZADO */
 
-.patient-header {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 2rem;
-  padding: 1.5rem 2rem;
-  margin-bottom: 1.25rem;
-  background: #ffffff;
-  border: 1px solid #dbe4ef;
-  border-radius: 12px;
-}
-
 .patient-information {
   display: flex;
   align-items: center;
@@ -100,18 +87,6 @@
   font-weight: 700;
 }
 
-.back-button {
-  position: absolute;
-  top: 0.7rem;
-  right: 0.9rem;
-  border: none;
-  background: transparent;
-  color: #64748b;
-  font-size: 1.8rem;
-  cursor: pointer;
-}
-
-/* DISTRIBUCIÓN PRINCIPAL */
 
 .attention-layout {
   display: grid;
@@ -120,7 +95,60 @@
   align-items: start;
 }
 
-/* HISTORIAL */
+/* ENCABEZADO */
+
+.patient-header {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 1.25rem 1.75rem;
+  margin-bottom: 1.25rem;
+  background: #ffffff;
+  border: 1px solid #dbe4ef;
+  border-radius: 12px;
+}
+
+/* Botón de navegación */
+
+.header-navigation {
+  display: flex;
+  align-items: center;
+}
+
+.back-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid #dbe4ef;
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #1764c0;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background .2s, border-color .2s;
+}
+
+.back-button:hover {
+  background: #eff6ff;
+  border-color: #93baf0;
+}
+
+.back-button span {
+  font-size: 18px;
+  line-height: 1;
+}
+
+/* Información del encabezado */
+
+.patient-header-content {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2rem;
+}
 
 .history-panel,
 .form-panel {
@@ -395,9 +423,14 @@
 
 @media (max-width: 600px) {
   .patient-header {
+    padding: 1rem;
+    gap: 15px;
+  }
+
+  .patient-header-content {
     flex-direction: column;
     align-items: flex-start;
-    padding: 1.25rem;
+    gap: 15px;
   }
 
   .current-appointment {

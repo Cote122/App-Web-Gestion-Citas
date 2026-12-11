@@ -12,7 +12,6 @@ public static class DbInitializer
         if (!await db.Users.AnyAsync())
         {
             var demoPassword = Environment.GetEnvironmentVariable("GESTIONCITAS_DEMO_PASSWORD");
-            demoPassword = "123";
             if (string.IsNullOrWhiteSpace(demoPassword))
                 throw new InvalidOperationException(
                     "Para crear usuarios de demostración en una base vacía, configura GESTIONCITAS_DEMO_PASSWORD.");

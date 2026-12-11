@@ -1,11 +1,36 @@
 :host { display: block; }
 .card { padding: 24px 22px; }
 
-/* Cabecera y filtros */
 .heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-bottom: 1px solid var(--line); padding-bottom: 14px; }
 .heading h2 { margin: 0; color: var(--primary-dark); }
 .heading p { margin: 4px 0 0; }
-.heading a { color: var(--primary); font-size: 14px; display: inline-block; margin-bottom: 4px; }
+.heading .btn-back {
+  appearance: none;
+  background: transparent;
+  border: none;
+  padding: 0;
+  margin-bottom: 4px;
+  color: var(--primary);
+  font-size: 14px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  text-align: left;
+  transition: color 0.2s ease;
+}
+
+.heading .btn-back:hover {
+  color: var(--primary-dark);
+  text-decoration: underline;
+}
+
+.heading .btn-back:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
 .buttons { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .list-filters { display: flex; flex-wrap: wrap; gap: 12px; padding: 16px 0; }
 .list-filters label { flex: 1; min-width: 160px; max-width: 320px; }
@@ -87,12 +112,165 @@ textarea { resize: vertical; }
 @keyframes slideIn { from { transform: translateX(100%); } to { transform: translateX(0); } }
 
 @media (max-width: 680px) {
-  .fields { grid-template-columns: 1fr; }
-  .buttons { width: 100%; }
-  .table-scroll { overflow-x: visible; }
-  .table-scroll table, .table-scroll tbody, .table-scroll tr, .table-scroll td { display: block; width: 100%; }
-  .table-scroll thead { display: none; }
-  .table-scroll tr { border: 1px solid var(--line); border-radius: 10px; margin-bottom: 10px; padding: 8px; }
-  .table-scroll td { min-width: 0; border: 0; padding: 7px; text-align: left !important; }
-  .table-scroll td::before { content: attr(data-label); display: block; font-size: 12px; font-weight: 800; color: var(--muted); margin-bottom: 4px; }
+
+  /* Contenedor principal */
+  .card {
+    padding: 18px 14px;
+  }
+
+  /* Cabecera */
+  .heading {
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .heading h2 {
+    font-size: 21px;
+    line-height: 1.3;
+  }
+
+  .heading p {
+    font-size: 14px;
+  }
+
+  /* Botones principales */
+  .buttons {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    gap: 8px;
+  }
+
+  .buttons .btn {
+    width: 100%;
+    min-width: 0;
+    padding: 10px 6px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  /* Filtros */
+  .list-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 10px;
+    padding: 14px 0;
+  }
+
+  .list-filters label {
+    min-width: 0;
+    max-width: none;
+    font-size: 12px;
+  }
+
+  /* Buscar profesional ocupa toda la fila */
+  .list-filters label:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .list-filters input {
+    font-size: 13px;
+    padding: 10px;
+  }
+
+  /* Pestañas */
+  .tabs {
+    overflow-x: auto;
+    margin-bottom: 12px;
+  }
+
+  .tab-btn {
+    white-space: nowrap;
+    padding: 10px 12px;
+    font-size: 13px;
+  }
+
+  /* Tabla adaptable */
+  .table-scroll {
+    overflow: visible;
+  }
+
+  .table-scroll table,
+  .table-scroll tbody,
+  .table-scroll tr {
+    display: block;
+    width: 100%;
+  }
+
+  .table-scroll thead {
+    display: none;
+  }
+
+  /* Cada registro se convierte en tarjeta */
+  .table-scroll tbody {
+    display: grid;
+    gap: 12px;
+  }
+
+  .table-scroll tr {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 6px 12px;
+    margin: 0;
+    background: #fff;
+  }
+
+  /* Etiqueta izquierda y contenido derecho */
+  .table-scroll td {
+    display: grid;
+    grid-template-columns: minmax(92px, 36%) minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+
+    min-width: 0;
+    padding: 10px 0;
+    border: 0;
+    border-bottom: 1px solid #edf1f5;
+
+    text-align: left !important;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+
+  .table-scroll td::before {
+    content: attr(data-label);
+    display: block;
+    margin: 0;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+
+  .table-scroll td:last-child {
+    border-bottom: none;
+  }
+
+  .table-scroll td .btn,
+  .table-scroll td .badge {
+    justify-self: start;
+  }
+
+  /* Indicaciones */
+  .indications article {
+    align-items: flex-start;
+    padding: 14px 10px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    margin-bottom: 10px;
+  }
+
+  /* Mensajes vacíos */
+  .empty {
+    padding: 28px 18px;
+  }
+
+  /* Formulario */
+  .fields {
+    grid-template-columns: 1fr;
+  }
+
+  .buttons {
+    flex-wrap: wrap;
+  }
 }
