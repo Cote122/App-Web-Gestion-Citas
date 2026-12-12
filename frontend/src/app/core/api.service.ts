@@ -8,6 +8,7 @@ import { Prescription, PrescriptionItem, PatientIndication } from '../models/mod
 import { AdminPrescription, CorrectPrescription, PrescriptionCorrection } from '../models/models';
 import { AdminAppointmentChangeRequest } from '../models/models';
 import { AppointmentChangeRequest } from '../models/models';
+import { ProfessionalAttentionReportResponse } from '../models/models';
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   constructor(private readonly http: HttpClient) {}
@@ -233,6 +234,33 @@ export class ApiService {
   professionalChangeRequests() {
     return this.http.get<AppointmentChangeRequest[]>(
       '/api/professional/agenda/change-requests'
+    );
+  }
+
+  professionalAttentionReport(startDate: string, endDate: string, page = 1, pageSize = 10) {
+    return this.http.get<ProfessionalAttentionReportResponse>(
+      '/api/professional/reports/attentions',
+      {
+        params: {
+          startDate,
+          endDate,
+          page: String(page),
+          pageSize: String(pageSize)
+        }
+      }
+    );
+  }
+
+  downloadProfessionalAttentionReport(
+    startDate: string,
+    endDate: string
+  ) {
+    return this.http.get(
+      '/api/professional/reports/attentions/export.xlsx',
+      {
+        params: { startDate, endDate },
+        responseType: 'blob'
+      }
     );
   }
 }
