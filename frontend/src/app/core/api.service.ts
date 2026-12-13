@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { AbsenceType, AdminProfessional, AdminSpecialty, AdminUser, AffectedAppointment, Appointment, AvailabilitySlot, CreateAbsenceResponse, MedicalRecord, Professional, ProfessionalAbsence, ProfessionalAgendaItem, ProfessionalAppointmentDetail, ProfessionalSchedule, RoleDefinition, Specialty, UserRole, WaitlistItem, WaitlistResponse, WeeklyScheduleEntry } from '../models/models';
 import { Observable } from 'rxjs';
 import { MedicalDocument, MedicalDocumentLimits } from '../models/models';
@@ -8,6 +8,9 @@ import { Prescription, PrescriptionItem, PatientIndication } from '../models/mod
 import { AdminPrescription, CorrectPrescription, PrescriptionCorrection } from '../models/models';
 import { AdminAppointmentChangeRequest } from '../models/models';
 import { AppointmentChangeRequest } from '../models/models';
+import { PatientAppointmentFeedback, CreateAppointmentFeedbackRequest } from '../models/models';
+import { AdminAppointmentFeedbackFilters, AdminAppointmentFeedbackPage, AdminAppointmentFeedbackSummary } from '../models/models';
+
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   constructor(private readonly http: HttpClient) {}
@@ -234,5 +237,68 @@ export class ApiService {
     return this.http.get<AppointmentChangeRequest[]>(
       '/api/professional/agenda/change-requests'
     );
+  }
+
+  myAppointmentFeedback() {
+    return this.http.get<PatientAppointmentFeedback[]>(
+      '/api/appointment-feedback/mine'
+    );
+  }
+
+  createAppointmentFeedback(
+    appointmentId: string,
+    payload: CreateAppointmentFeedbackRequest
+  ) {
+    return this.http.post<PatientAppointmentFeedback>(
+      `/api/appointment-feedback/${appointmentId}`,
+      payload
+    );
+  }
+
+  adminAppointmentFeedback(filters: AdminAppointmentFeedbackFilters) {
+    const params = this.feedbackParams(filters);
+
+    return this.http.get<AdminAppointmentFeedbackPage>(
+      '/api/admin/appointment-feedback',
+      { params }
+    );
+  }
+
+  adminAppointmentFeedbackSummary(filters: AdminAppointmentFeedbackFilters) {
+    const params = this.feedbackParams(filters);
+
+    return this.http.get<AdminAppointmentFeedbackSummary>(
+      '/api/admin/appointment-feedback/summary',
+      { params }
+    );
+  }
+
+  private feedbackParams(filters: AdminAppointmentFeedbackFilters): HttpParams {
+    let params = new HttpParams();
+
+    if (filters.from) params = params.set('from', filters.from);
+    if (filters.to) params = params.set('to', filters.to);
+
+    if (filters.rating !== undefined) {
+      params = params.set('rating', filters.rating);
+    }
+
+    if (filters.professionalId) {
+      params = params.set('professionalId', filters.professionalId);
+    }
+
+    if (filters.patientId) {
+      params = params.set('patientId', filters.patientId);
+    }
+
+    if (filters.page !== undefined) {
+      params = params.set('page', filters.page);
+    }
+
+    if (filters.pageSize !== undefined) {
+      params = params.set('pageSize', filters.pageSize);
+    }
+
+    return params;
   }
 }

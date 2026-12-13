@@ -7,6 +7,7 @@ import { Appointment, WaitlistItem } from '../../models/models';
 import { AlertModalComponent } from '../../shared/alert-modal/alert-modal.component';
 import { ConfirmModalComponent } from '../../shared/confirm-modal/confirm-modal.component';
 import { MedicalDocumentsComponent } from '../../shared/medical-documents/medical-documents.component';
+import { PatientAppointmentFeedback } from '../../models/models';
 
 @Component({
   selector: 'app-appointments',
@@ -57,13 +58,20 @@ export class AppointmentsComponent implements OnInit {
 
     forkJoin({
       appointments: this.api.myAppointments(),
-      waitlist: this.api.myWaitlist()
+      waitlist: this.api.myWaitlist(),
+      feedbacks: this.api.myAppointmentFeedback()
     })
       .pipe(finalize(() => this.loading = false))
       .subscribe({
         next: result => {
           this.items = result.appointments;
           this.waitlist = result.waitlist;
+          this.feedbackByAppointment = new Map(
+            result.feedbacks.map(feedback => [
+              feedback.appointmentId,
+              feedback
+            ])
+          );
           if (!this.expandedDay && this.appointmentHistory.length) {
             this.displayedMonth = this.localDate(this.appointmentHistory[0].startAt).slice(0, 7);
           }
@@ -360,5 +368,83 @@ export class AppointmentsComponent implements OnInit {
   private showAlert(title: string, message: string): void {
     this.alertTitle = title;
     this.alertMessage = message;
+  }
+
+  feedbackByAppointment = new Map<string, PatientAppointmentFeedback>();
+  feedbackAppointment?: Appointment;
+  feedbackRating = 0;
+  feedbackComment = '';
+  feedbackSaving = false;
+
+  readonly feedbackOptions = [
+    { value: 1, emoji: '😠', label: 'Muy mala' },
+    { value: 2, emoji: '🙁', label: 'Mala' },
+    { value: 3, emoji: '😐', label: 'Regular' },
+    { value: 4, emoji: '🙂', label: 'Buena' },
+    { value: 5, emoji: '😄', label: 'Excelente' }
+  ];
+
+  canRate(item: Appointment): boolean {
+    return item.status === 'Atendida' &&
+      !this.feedbackByAppointment.has(item.id);
+  }
+
+  hasFeedback(item: Appointment): boolean {
+    return this.feedbackByAppointment.has(item.id);
+  }
+
+  openFeedback(item: Appointment): void {
+    if (!this.canRate(item)) return;
+
+    this.feedbackAppointment = item;
+    this.feedbackRating = 0;
+    this.feedbackComment = '';
+  }
+
+  closeFeedback(): void {
+    if (this.feedbackSaving) return;
+
+    this.feedbackAppointment = undefined;
+    this.feedbackRating = 0;
+    this.feedbackComment = '';
+  }
+
+  submitFeedback(): void {
+    if (!this.feedbackAppointment || this.feedbackRating < 1 ||
+        this.feedbackRating > 5 || this.feedbackSaving) {
+      return;
+    }
+
+    const appointmentId = this.feedbackAppointment.id;
+
+    const payload = {
+      rating: this.feedbackRating,
+      comment: this.feedbackComment.trim() || null
+    };
+
+    this.feedbackSaving = true;
+
+    this.api.createAppointmentFeedback(appointmentId, payload)
+      .pipe(finalize(() => this.feedbackSaving = false))
+      .subscribe({
+        next: feedback => {
+          this.feedbackByAppointment.set(feedback.appointmentId, feedback);
+
+          this.feedbackAppointment = undefined;
+          this.feedbackRating = 0;
+          this.feedbackComment = '';
+
+          this.showAlert(
+            'Valoración registrada',
+            'Gracias por compartir tu experiencia. Tu valoración fue registrada correctamente.'
+          );
+        },
+        error: error => {
+          this.showAlert(
+            'No se pudo registrar la valoración',
+            error?.error?.message ?? 'Ocurrió un error al registrar tu valoración.'
+          );
+        }
+      });
   }
 }

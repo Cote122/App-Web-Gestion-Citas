@@ -225,7 +225,22 @@
             </span>
           </div>
           <div class="row-actions">
-            <button class="btn btn-secondary" type="button" (click)="documentsAppointment = item">Documentos</button>
+            <button class="btn btn-secondary" type="button"
+                    (click)="documentsAppointment = item">
+              Documentos
+            </button>
+
+            <button
+              *ngIf="canRate(item)"
+              class="btn btn-primary"
+              type="button"
+              (click)="openFeedback(item)">
+              Valorar atención
+            </button>
+
+            <span class="feedback-sent" *ngIf="hasFeedback(item)">
+              <span aria-hidden="true">✓</span> Valoración enviada
+            </span>
           </div>
         </article>
           </div>
@@ -251,6 +266,98 @@
   [canUpload]="appointment.status === 'Confirmada' || appointment.status === 'Atendida'"
   (closed)="documentsAppointment = undefined">
 </app-medical-documents>
+
+<div class="feedback-overlay"
+     *ngIf="feedbackAppointment as appointment"
+     (click)="closeFeedback()">
+
+  <section class="feedback-modal"
+           role="dialog"
+           aria-modal="true"
+           aria-labelledby="feedback-title"
+           (click)="$event.stopPropagation()">
+
+    <div class="feedback-header">
+      <div>
+        <h2 id="feedback-title">Valora tu atención</h2>
+        <p>Cuéntanos cómo fue tu experiencia.</p>
+      </div>
+
+      <button type="button"
+              class="feedback-close"
+              aria-label="Cerrar"
+              [disabled]="feedbackSaving"
+              (click)="closeFeedback()">
+        ×
+      </button>
+    </div>
+
+    <div class="feedback-appointment">
+      <b>{{ appointment.specialty }}</b>
+      <span>{{ appointment.professional }}</span>
+      <small>{{ appointment.startAt | date:'dd/MM/yyyy HH:mm' }}</small>
+    </div>
+
+    <div class="feedback-question">
+      <h3>¿Cómo calificarías la atención recibida?</h3>
+      <p>Selecciona una opción del 1 al 5.</p>
+    </div>
+
+    <div class="feedback-options">
+      <button
+        *ngFor="let option of feedbackOptions"
+        type="button"
+        class="feedback-face"
+        [class.selected]="feedbackRating === option.value"
+        [attr.aria-pressed]="feedbackRating === option.value"
+        (click)="feedbackRating = option.value">
+
+        <span>{{ option.emoji }}</span>
+        <small>{{ option.label }}</small>
+      </button>
+    </div>
+
+    <div class="feedback-comment">
+      <label for="feedback-comment">
+        Comentario <span>(opcional)</span>
+      </label>
+
+      <textarea
+        id="feedback-comment"
+        rows="4"
+        maxlength="1000"
+        placeholder="Comparte algún detalle de tu experiencia..."
+        [value]="feedbackComment"
+        (input)="feedbackComment = $any($event.target).value">
+      </textarea>
+
+      <small>{{ feedbackComment.length }}/1000 caracteres</small>
+    </div>
+
+    <div class="feedback-notice">
+      <span aria-hidden="true">🔒</span>
+      Tu valoración será utilizada para evaluar la calidad del servicio.
+      No será enviada al profesional que te atendió.
+    </div>
+
+    <div class="feedback-actions">
+      <button class="btn btn-secondary"
+              type="button"
+              [disabled]="feedbackSaving"
+              (click)="closeFeedback()">
+        Cancelar
+      </button>
+
+      <button class="btn btn-primary"
+              type="button"
+              [disabled]="feedbackRating === 0 || feedbackSaving"
+              (click)="submitFeedback()">
+        {{ feedbackSaving ? 'Enviando...' : 'Enviar valoración' }}
+      </button>
+    </div>
+
+  </section>
+</div>
 
 <app-confirm-modal
   *ngIf="appointmentToCancel"

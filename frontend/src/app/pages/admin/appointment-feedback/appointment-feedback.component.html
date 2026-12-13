@@ -1,0 +1,249 @@
+<section class="card">
+
+  <div class="head">
+    <div>
+      <h2>Valoraciones de atención</h2>
+      <p>
+        Consulta las opiniones de los pacientes sobre la atención recibida
+        y revisa la percepción del servicio.
+      </p>
+    </div>
+  </div>
+
+  <!-- Estadísticas -->
+  <section class="summary" *ngIf="summary as stats">
+
+    <article class="summary-card">
+      <span class="summary-label">Total de valoraciones</span>
+      <strong>{{ stats.totalFeedbacks }}</strong>
+      <small>Registros encontrados</small>
+    </article>
+
+    <article class="summary-card">
+      <span class="summary-label">Promedio de puntuación</span>
+      <strong>
+        {{ stats.averageRating !== null ? stats.averageRating.toFixed(2) : '—' }}
+        <span *ngIf="stats.averageRating !== null">/ 5</span>
+      </strong>
+      <small>Calificación promedio</small>
+    </article>
+
+    <article class="summary-card distribution-card">
+      <span class="summary-label">Distribución de valoraciones</span>
+
+      <div class="distribution">
+        <div class="distribution-item" *ngFor="let item of stats.distribution">
+
+          <span class="distribution-face">
+            {{ ratingEmoji(item.rating) }}
+          </span>
+
+          <span class="distribution-number">{{ item.count }}</span>
+
+          <div class="distribution-track">
+            <div
+              class="distribution-fill"
+              [style.width.%]="distributionPercent(item.count)">
+            </div>
+          </div>
+
+          <span class="distribution-percent">
+            {{ distributionPercent(item.count) | number:'1.0-0' }}%
+          </span>
+
+        </div>
+      </div>
+    </article>
+
+  </section>
+
+  <!-- Filtros -->
+  <form class="filters" (ngSubmit)="load(1)">
+
+    <div class="form-field">
+      <label for="from">Desde</label>
+      <input
+        id="from"
+        type="date"
+        name="from"
+        [(ngModel)]="from">
+    </div>
+
+    <div class="form-field">
+      <label for="to">Hasta</label>
+      <input
+        id="to"
+        type="date"
+        name="to"
+        [(ngModel)]="to"
+        [min]="from">
+    </div>
+
+    <div class="form-field">
+      <label for="rating">Puntuación</label>
+      <select
+        id="rating"
+        name="rating"
+        [(ngModel)]="rating">
+
+        <option value="">Todas</option>
+
+        <option
+          *ngFor="let item of ratingOptions"
+          [value]="item.value">
+          {{ item.emoji }} {{ item.value }} - {{ item.label }}
+        </option>
+      </select>
+    </div>
+
+    <div class="form-field">
+      <label for="professional">Profesional</label>
+      <select
+        id="professional"
+        name="professional"
+        [(ngModel)]="professionalId">
+
+        <option value="">Todos</option>
+
+        <option
+          *ngFor="let professional of professionals"
+          [value]="professional.id">
+          {{ professional.fullName }}
+        </option>
+      </select>
+    </div>
+
+    <div class="form-field patient-filter">
+      <label for="patient">Paciente</label>
+      <select
+        id="patient"
+        name="patient"
+        [(ngModel)]="patientId">
+
+        <option value="">Todos</option>
+
+        <option
+          *ngFor="let patient of patients"
+          [value]="patient.id">
+          {{ patient.fullName }} · {{ patient.dni }}
+        </option>
+      </select>
+    </div>
+
+    <div class="filter-buttons">
+      <button
+        class="btn btn-secondary"
+        type="button"
+        (click)="clear()"
+        [disabled]="loading">
+        Limpiar
+      </button>
+
+      <button
+        class="btn btn-primary"
+        type="submit"
+        [disabled]="loading">
+        {{ loading ? 'Buscando...' : 'Buscar' }}
+      </button>
+    </div>
+
+  </form>
+
+  <p class="error feedback" *ngIf="error">
+    {{ error }}
+  </p>
+
+  <p class="count" *ngIf="!loading && !error">
+    {{ total }}
+    {{ total === 1 ? 'valoración encontrada' : 'valoraciones encontradas' }}
+  </p>
+
+  <!-- Tabla -->
+  <div class="table-wrap">
+
+    <table>
+      <colgroup>
+        <col style="width: 13%">
+        <col style="width: 19%">
+        <col style="width: 19%">
+        <col style="width: 17%">
+        <col style="width: 12%">
+        <col style="width: 20%">
+      </colgroup>
+
+      <thead>
+        <tr>
+          <th>Fecha de registro</th>
+          <th>Paciente</th>
+          <th>Profesional</th>
+          <th>Cita</th>
+          <th>Valoración</th>
+          <th>Comentario</th>
+        </tr>
+      </thead>
+
+      <tbody>
+
+        <tr *ngFor="let item of feedbacks">
+
+          <td data-label="Fecha de registro" class="feedback-date">
+            {{ item.createdAt | date:'dd/MM/yyyy HH:mm':'-0500' }}
+          </td>
+
+          <td data-label="Paciente">
+            <span class="name">{{ item.patientName }}</span>
+            <span class="sub">DNI: {{ item.patientDni }}</span>
+          </td>
+
+          <td data-label="Profesional">
+            <span class="name">{{ item.professionalName }}</span>
+            <span class="sub">{{ item.specialtyName }}</span>
+          </td>
+
+          <td data-label="Cita">
+            <span class="name">{{ item.appointmentCode }}</span>
+            <span class="sub">
+              {{ item.appointmentStartAt | date:'dd/MM/yyyy HH:mm':'-0500' }}
+            </span>
+          </td>
+
+          <td data-label="Valoración">
+            <div
+              class="rating-chip"
+              [ngClass]="'rating-' + item.rating"
+              [title]="ratingLabel(item.rating)">
+
+              <span>{{ ratingEmoji(item.rating) }}</span>
+              <strong>{{ item.rating }}/5</strong>
+
+            </div>
+            <small class="rating-label">{{ ratingLabel(item.rating) }}</small>
+          </td>
+
+          <td data-label="Comentario" class="comment">
+            {{ item.comment || 'Sin comentario' }}
+          </td>
+
+        </tr>
+
+      </tbody>
+    </table>
+
+    <div class="empty" *ngIf="!loading && !feedbacks.length">
+      No hay valoraciones registradas con los filtros seleccionados.
+    </div>
+
+    <div class="empty" *ngIf="loading">
+      Cargando valoraciones...
+    </div>
+
+  </div>
+
+  <app-list-pager
+    [page]="page"
+    [total]="total"
+    [pageSize]="pageSize"
+    (pageChange)="load($event)">
+  </app-list-pager>
+
+</section>
