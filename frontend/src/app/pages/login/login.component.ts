@@ -26,8 +26,8 @@ export class LoginComponent {
   readonly sessionNotice = this.sessionNotices[this.route.snapshot.queryParamMap.get('session') ?? ''] ?? '';
 
   form = this.fb.nonNullable.group({
-    identifier: ['70000011', Validators.required],
-    password: ['Demo#2026', Validators.required]
+    identifier: ['', Validators.required],
+    password: ['', Validators.required]
   });
 
   constructor(
@@ -48,9 +48,5 @@ export class LoginComponent {
         next: () => this.router.navigate(['/app/home']),
         error: error => this.error = error?.error?.message ?? 'No se pudo iniciar sesión.'
       });
-  }
-
-  useDemo(identifier: string): void {
-    this.form.setValue({ identifier, password: 'Demo#2026' });
   }
 }
