@@ -152,59 +152,155 @@ h3 { margin: 0; color: var(--primary-dark); }
   background: #fbfcfd;
 }
 
+/* Filtros del historial */
 .history-filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 16px; }
 .history-filters label { display: grid; gap: 5px; color: var(--muted); font-weight: 700; font-size: 13px; }
 .history-filters input { min-height: 42px; border: 1px solid var(--line); border-radius: 9px; padding: 7px 10px; color: var(--text); background: white; }
-.history-calendar { max-width: 620px; border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 16px; }
-.month-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; color: var(--primary-dark); }
-.month-heading .btn { min-width: 40px; padding: 4px; }
-.history-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
-.weekday { text-align: center; font-size: 12px; color: var(--muted); font-weight: 800; }
-.calendar-cell { border: 1px solid var(--line); border-radius: 8px; min-height: 60px; padding: 4px; background: #f8fafc; color: var(--muted); display: grid; align-content: center; justify-items: center; gap: 2px; }
-.calendar-cell.has-appointments { background: #f0f6ff; color: var(--primary-dark); border-color: #a8c9eb; font-weight: 800; }
-.calendar-cell.selected { outline: 2px solid var(--primary); }
-.calendar-cell:disabled { cursor: default; opacity: .65; }
-.calendar-cell small { font-size: 10px; color: #536b82; }
-.date-group { border: 1px solid var(--line); border-radius: 11px; margin-bottom: 9px; overflow: hidden; }
-.date-toggle { width: 100%; padding: 13px 16px; border: 0; background: #f5f8fb; color: var(--primary-dark); display: flex; gap: 12px; align-items: center; text-align: left; }
-.date-toggle span:nth-child(2) { color: var(--muted); font-size: 13px; }
-.date-toggle span:last-child { margin-left: auto; font-size: 21px; }
-.date-group .list { padding: 12px; }
-.pager { display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 12px; margin: 14px 0; font-size: 13px; color: var(--muted); }
-.pager .btn { min-height: 38px; }
 
-@media (max-width: 1200px) {
-  .appointment,
-  .appointment.history,
-  .appointment.waitlist-item {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .row-actions {
-    justify-content: flex-start;
-  }
+/* WORKSPACE EN 2 COLUMNAS (Calendario + Panel de detalle lado a lado) */
+.history-workspace {
+  display: grid;
+  grid-template-columns: minmax(300px, 420px) 1fr;
+  gap: 20px;
+  align-items: start;
 }
 
-@media (max-width: 650px) {
-  .head,
-  .section-title,
-  .attendance-panel {
-    align-items: stretch;
-    flex-direction: column;
-  }
+/* Calendario compacto */
+.history-calendar {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px;
+  background: #fff;
+  position: sticky;
+  top: 16px;
+}
+.month-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; color: var(--primary-dark); }
+.month-heading .btn { min-width: 38px; padding: 4px; }
+.history-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.weekday { text-align: center; font-size: 12px; color: var(--muted); font-weight: 800; padding-bottom: 4px; }
 
-  .appointment,
-  .appointment.history,
-  .appointment.waitlist-item {
+.calendar-cell {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  min-height: 52px;
+  padding: 4px;
+  background: #f8fafc;
+  color: var(--muted);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.calendar-cell.has-appointments {
+  background: #eef6ff;
+  color: var(--primary-dark);
+  border-color: #93c5fd;
+  font-weight: 800;
+}
+.calendar-cell.has-appointments:hover {
+  background: #dbeafe;
+  transform: translateY(-1px);
+}
+.calendar-cell.selected {
+  background: var(--primary);
+  color: #fff;
+  border-color: var(--primary);
+  box-shadow: 0 4px 10px rgba(37, 99, 235, 0.25);
+}
+.calendar-cell.selected .dot-indicator {
+  background: #fff;
+  color: var(--primary);
+}
+.calendar-cell:disabled { cursor: default; opacity: 0.45; }
+.dot-indicator {
+  font-size: 10px;
+  font-weight: 800;
+  background: var(--primary);
+  color: #fff;
+  padding: 1px 6px;
+  border-radius: 999px;
+  line-height: 1.3;
+}
+.calendar-hint {
+  margin: 12px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+}
+
+/* Panel derecho (Detalle del día o Lista de fechas) */
+.history-detail-panel {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 18px;
+  background: #fbfcfd;
+  min-height: 360px;
+}
+.selected-day-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.selected-day-header h4 {
+  margin: 2px 0 0;
+  font-size: 18px;
+  color: var(--primary-dark);
+}
+.eyebrow {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+.dates-header {
+  margin-bottom: 12px;
+}
+
+/* Tarjetas de cita dentro del panel derecho */
+.appointment.history {
+  grid-template-columns: 1fr auto auto;
+  background: #fff;
+}
+.appointment.history .row-actions {
+  grid-column: 1 / -1;
+  justify-content: flex-start;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+}
+
+/* Lista de fechas (cuando no hay día seleccionado) */
+.date-group { border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px; background: #fff; overflow: hidden; }
+.date-toggle {
+  width: 100%;
+  padding: 13px 16px;
+  border: 0;
+  background: #fff;
+  color: var(--primary-dark);
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.date-toggle:hover { background: #f0f6ff; }
+.date-toggle span:nth-child(2) { color: var(--muted); font-size: 13px; }
+.date-toggle .chevron { margin-left: auto; font-size: 13px; font-weight: 700; color: var(--primary); }
+
+/* Responsive: En tablet/móvil apilamos pero el scrollIntoView te lleva directo al detalle */
+@media (max-width: 920px) {
+  .history-workspace {
     grid-template-columns: 1fr;
   }
-  .history-filters label { flex: 1 1 130px; min-width: 0; }
-  .history-filters input { width: 100%; }
-  .history-filters .btn { flex: 1 1 120px; }
-  .history-calendar { padding: 9px; }
-  .history-grid { gap: 3px; }
-  .calendar-cell { min-height: 48px; padding: 2px; }
-  .calendar-cell small { font-size: 9px; }
-  .date-group .list { padding: 8px; }
-  .row-actions .btn { flex: 1 1 auto; }
+  .history-calendar {
+    position: static;
+  }
 }

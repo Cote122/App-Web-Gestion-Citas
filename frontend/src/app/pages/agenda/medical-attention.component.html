@@ -14,49 +14,56 @@
 
   <ng-container *ngIf="!loading && !error && detail && currentAppointment">
 
-    <!-- ENCABEZADO DEL PACIENTE -->
     <header class="patient-header">
 
-      <div class="patient-information">
-        <div class="patient-avatar">
-          {{ detail.patient.fullName.charAt(0) }}
-        </div>
-
-        <div>
-          <h1>{{ detail.patient.fullName }}</h1>
-          <p>DNI: {{ detail.patient.dni }}</p>
-        </div>
+      <!-- NAVEGACIÓN -->
+      <div class="header-navigation">
+        <button
+          type="button"
+          class="back-button"
+          (click)="goBack()">
+          <span aria-hidden="true">←</span>
+          Volver a mi agenda
+        </button>
       </div>
 
-      <div class="current-appointment">
+      <!-- INFORMACIÓN DEL PACIENTE Y CITA -->
+      <div class="patient-header-content">
 
-        <div class="appointment-icon">▦</div>
+        <div class="patient-information">
+          <div class="patient-avatar">
+            {{ detail.patient.fullName.charAt(0) }}
+          </div>
 
-        <div>
-          <span class="section-label">Cita actual</span>
-
-          <div class="appointment-date">
-            {{ currentAppointment.startAt | date:'dd/MM/yyyy' }}
-            <span>·</span>
-            {{ currentAppointment.startAt | date:'HH:mm' }}
+          <div>
+            <h1>{{ detail.patient.fullName }}</h1>
+            <p>DNI: {{ detail.patient.dni }}</p>
           </div>
         </div>
 
-        <span
-          class="badge"
-          [ngClass]="badgeClass(currentAppointment.status)">
-          {{ currentAppointment.status }}
-        </span>
+        <div class="current-appointment">
+
+          <div class="appointment-icon">▦</div>
+
+          <div>
+            <span class="section-label">Cita actual</span>
+
+            <div class="appointment-date">
+              {{ currentAppointment.startAt | date:'dd/MM/yyyy' }}
+              <span>·</span>
+              {{ currentAppointment.startAt | date:'HH:mm' }}
+            </div>
+          </div>
+
+          <span
+            class="badge"
+            [ngClass]="badgeClass(currentAppointment.status)">
+            {{ currentAppointment.status }}
+          </span>
+
+        </div>
 
       </div>
-
-      <button
-        type="button"
-        class="back-button"
-        (click)="goBack()"
-        aria-label="Volver a la agenda">
-        ×
-      </button>
 
     </header>
 

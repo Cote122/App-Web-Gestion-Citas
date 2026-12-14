@@ -159,7 +159,7 @@
       <div class="section-title">
         <div>
           <h3>Historial</h3>
-          <p>Citas pasadas, canceladas o que fueron reprogramadas.</p>
+          <p>Selecciona un día en el calendario o en la lista para ver el detalle de tus citas.</p>
         </div>
         <span class="counter secondary">{{ filteredHistory.length }}</span>
       </div>
@@ -172,74 +172,107 @@
       </div>
       <p class="error" role="alert" *ngIf="dateError">{{ dateError }}</p>
 
-      <div class="history-calendar" aria-label="Calendario del historial">
-        <div class="month-heading">
-          <button class="btn btn-secondary" type="button" (click)="moveMonth(-1)" aria-label="Mes anterior">‹</button>
-          <strong>{{ monthLabel | titlecase }}</strong>
-          <button class="btn btn-secondary" type="button" (click)="moveMonth(1)" aria-label="Mes siguiente">›</button>
+      <!-- DISEÑO MAESTRO-DETALLE EN DOS COLUMNAS -->
+      <div class="history-workspace" *ngIf="appointmentHistory.length; else noHistory">
+        
+        <!-- COLUMNA IZQUIERDA: CALENDARIO -->
+        <div class="history-calendar" aria-label="Calendario del historial">
+          <div class="month-heading">
+            <button class="btn btn-secondary" type="button" (click)="moveMonth(-1)" aria-label="Mes anterior">‹</button>
+            <strong>{{ monthLabel | titlecase }}</strong>
+            <button class="btn btn-secondary" type="button" (click)="moveMonth(1)" aria-label="Mes siguiente">›</button>
+          </div>
+          <div class="history-grid">
+            <span class="weekday" *ngFor="let day of weekdays">{{ day }}</span>
+            <ng-container *ngFor="let day of calendarDays">
+              <span class="blank" *ngIf="!day" aria-hidden="true"></span>
+              <button *ngIf="day" class="calendar-cell" type="button"
+                      [class.has-appointments]="day.count > 0"
+                      [class.selected]="expandedDay === day.date"
+                      [disabled]="!day.count"
+                      (click)="selectDay(day.date); historyDetailPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' })"
+                      [attr.aria-label]="day.date + ': ' + day.count + ' citas'">
+                <b>{{ day.date.slice(8) }}</b>
+                <span class="dot-indicator" *ngIf="day.count">{{ day.count }}</span>
+              </button>
+            </ng-container>
+          </div>
+          <p class="calendar-hint">Los días resaltados tienen citas registradas. Haz clic en uno para verlas.</p>
         </div>
-        <div class="history-grid">
-          <span class="weekday" *ngFor="let day of weekdays">{{ day }}</span>
-          <ng-container *ngFor="let day of calendarDays">
-            <span class="blank" *ngIf="!day" aria-hidden="true"></span>
-            <button *ngIf="day" class="calendar-cell" type="button"
-                    [class.has-appointments]="day.count > 0" [class.selected]="expandedDay === day.date"
-                    [disabled]="!day.count" (click)="selectDay(day.date)"
-                    [attr.aria-label]="day.date + ': ' + day.count + ' citas'">
-              <b>{{ day.date.slice(8) }}</b>
-              <small *ngIf="day.count">{{ day.count }} {{ day.count === 1 ? 'cita' : 'citas' }}</small>
-            </button>
-          </ng-container>
+
+        <!-- COLUMNA DERECHA: DETALLE DEL DÍA SELECCIONADO O LISTA DE FECHAS -->
+        <div class="history-detail-panel" #historyDetailPanel>
+          
+          <!-- VISTA A: SI HAY UN DÍA SELECCIONADO (Desde el calendario o desde la lista) -->
+          <div class="selected-day-view" *ngIf="expandedDay as day; else allDatesList">
+            <div class="selected-day-header">
+              <div>
+                <span class="eyebrow">Citas del día</span>
+                <h4>{{ day.slice(8, 10) }}/{{ day.slice(5, 7) }}/{{ day.slice(0, 4) }}</h4>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" (click)="selectDay(day)">
+                ← Ver todas las fechas
+              </button>
+            </div>
+
+            <div class="list">
+              <article *ngFor="let item of appointmentsOn(day)" class="appointment history">
+                <div class="main">
+                  <b>{{ item.specialty }}</b>
+                  <span>{{ item.professional }} · {{ item.office }}</span>
+                  <small>{{ item.code }}</small>
+                </div>
+
+                <div>
+                  <small>Hora</small>
+                  <b>{{ item.startAt | date:'HH:mm': '-0500' }}</b>
+                </div>
+
+                <div>
+                  <span class="badge" [ngClass]="statusClass(item)">
+                    {{ item.status }}
+                  </span>
+                </div>
+
+                <div class="row-actions">
+                  <button class="btn btn-secondary" type="button" (click)="documentsAppointment = item">Documentos</button>
+                </div>
+              </article>
+            </div>
+          </div>
+
+          <!-- VISTA B: SI NO HAY DÍA SELECCIONADO, MUESTRA LA LISTA DE FECHAS DISPONIBLES -->
+          <ng-template #allDatesList>
+            <div class="history-dates" *ngIf="historyDays.length; else noFilteredHistory">
+              <div class="dates-header">
+                <span class="eyebrow">Fechas con historial ({{ historyDays.length }})</span>
+              </div>
+
+              <section class="date-group" *ngFor="let day of visibleHistoryDays">
+                <button type="button" class="date-toggle" (click)="selectDay(day)">
+                  <b>{{ day.slice(8, 10) }}/{{ day.slice(5, 7) }}/{{ day.slice(0, 4) }}</b>
+                  <span>{{ appointmentsOn(day).length }} {{ appointmentsOn(day).length === 1 ? 'cita' : 'citas' }}</span>
+                  <span class="chevron" aria-hidden="true">Ver →</span>
+                </button>
+              </section>
+
+              <div class="pager" *ngIf="historyPages > 1">
+                <button class="btn btn-secondary" type="button" (click)="historyPage = historyPage - 1" [disabled]="historyPage === 1">Anterior</button>
+                <span>Página {{ historyPage }} de {{ historyPages }}</span>
+                <button class="btn btn-secondary" type="button" (click)="historyPage = historyPage + 1" [disabled]="historyPage === historyPages">Siguiente</button>
+              </div>
+            </div>
+
+            <ng-template #noFilteredHistory>
+              <div class="empty">No hay citas dentro del rango de fechas seleccionado.</div>
+            </ng-template>
+          </ng-template>
+
         </div>
-      </div>
-
-      <div class="history-dates" *ngIf="historyDays.length; else noHistory">
-        <section class="date-group" *ngFor="let day of visibleHistoryDays">
-          <button type="button" class="date-toggle" [attr.aria-expanded]="expandedDay === day"
-                  (click)="selectDay(day)">
-            <b>{{ day.slice(8, 10) }}/{{ day.slice(5, 7) }}/{{ day.slice(0, 4) }}</b>
-            <span>{{ appointmentsOn(day).length }} {{ appointmentsOn(day).length === 1 ? 'cita' : 'citas' }}</span>
-            <span aria-hidden="true">{{ expandedDay === day ? '−' : '+' }}</span>
-          </button>
-          <div class="list" *ngIf="expandedDay === day">
-          <article *ngFor="let item of appointmentsOn(day)" class="appointment history">
-          <div class="main">
-            <b>{{ item.specialty }}</b>
-            <span>{{ item.professional }} · {{ item.office }}</span>
-            <small>{{ item.code }}</small>
-          </div>
-
-          <div>
-            <small>Fecha</small>
-            <b>{{ item.startAt | date:'dd/MM/yyyy': '-0500' }}</b>
-          </div>
-
-          <div>
-            <small>Hora</small>
-            <b>{{ item.startAt | date:'HH:mm': '-0500' }}</b>
-          </div>
-
-          <div>
-            <span class="badge" [ngClass]="statusClass(item)">
-              {{ item.status }}
-            </span>
-          </div>
-          <div class="row-actions">
-            <button class="btn btn-secondary" type="button" (click)="documentsAppointment = item">Documentos</button>
-          </div>
-        </article>
-          </div>
-        </section>
-      </div>
-
-      <div class="pager" *ngIf="historyPages > 1">
-        <button class="btn btn-secondary" type="button" (click)="historyPage = historyPage - 1" [disabled]="historyPage === 1">Anterior</button>
-        <span>Página {{ historyPage }} de {{ historyPages }} · {{ historyDays.length }} fechas</span>
-        <button class="btn btn-secondary" type="button" (click)="historyPage = historyPage + 1" [disabled]="historyPage === historyPages">Siguiente</button>
       </div>
 
       <ng-template #noHistory>
-        <div class="empty">{{ appointmentHistory.length ? 'No hay citas dentro del rango seleccionado.' : 'Aún no tienes citas en el historial.' }}</div>
+        <div class="empty">Aún no tienes citas en el historial.</div>
       </ng-template>
     </section>
   </ng-container>

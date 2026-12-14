@@ -1,43 +1,488 @@
-<section class="card">
+<!-- LISTADO DE RESULTADOS -->
+<section class="card results-card">
+
   <div class="heading">
-    <div>
-      <a *ngIf="appointmentId" routerLink="/app/agenda">← Volver a mi agenda</a>
+    <div class="heading-main">
+      <button
+        *ngIf="appointmentId"
+        type="button"
+        class="btn-back"
+        (click)="goBack()">
+        ← {{ fromSource === 'agenda' ? 'Volver a mi agenda' : 'Volver' }}
+      </button>
+
       <h2>Resultados clínicos</h2>
-      <p class="muted">{{ appointmentId ? 'Resultados de la cita de ' + patientName : 'Consulta los resultados publicados de tus atenciones.' }}</p>
+
+      <p class="muted">
+        {{ appointmentId
+          ? 'Resultados de la cita de ' + patientName
+          : 'Consulta los resultados publicados de tus atenciones.' }}
+      </p>
     </div>
+
     <div class="buttons">
-      <button class="btn btn-secondary" type="button" (click)="load()" [disabled]="loading || busy || detailLoading || !!downloadingId">Actualizar</button>
-      <button *ngIf="appointmentId && canCreate" class="btn btn-primary" type="button" (click)="startNew()" [disabled]="loading || busy || detailLoading">Nuevo resultado</button>
+      <button
+        class="btn btn-secondary"
+        type="button"
+        (click)="load()"
+        [disabled]="loading || busy || detailLoading || !!downloadingId">
+        Actualizar
+      </button>
+
+      <button
+        *ngIf="appointmentId && canCreate && !selected && !creating && !detailLoading"
+        class="btn btn-primary"
+        type="button"
+        (click)="startNew()"
+        [disabled]="loading || busy">
+        + Nuevo resultado
+      </button>
     </div>
   </div>
+
+  <!-- MENSAJES -->
   <p class="error" role="alert" *ngIf="error">{{ error }}</p>
   <p class="success" role="status" *ngIf="success">{{ success }}</p>
-  <p class="muted" role="status" *ngIf="loading">Consultando resultados...</p>
-  <div class="filters" *ngIf="!loading && results.length">
-    <label>Buscar examen<input [(ngModel)]="search" (ngModelChange)="filterChanged()" placeholder="Nombre o tipo de resultado" maxlength="200"></label>
-    <label>Tipo de resultado<select [(ngModel)]="type" (ngModelChange)="filterChanged()"><option value="">Todos los tipos</option><option *ngFor="let value of types" [value]="value">{{ value }}</option></select></label>
-    <label>Desde<input type="date" [(ngModel)]="from" (ngModelChange)="filterChanged()"></label>
-    <label>Hasta<input type="date" [(ngModel)]="to" (ngModelChange)="filterChanged()"></label>
-  </div>
-  <p class="error" *ngIf="dateError">{{ dateError }}</p>
-  <p class="muted empty" *ngIf="!loading && !results.length">{{ appointmentId ? 'No hay resultados registrados para esta cita.' : 'Aún no tienes resultados publicados disponibles.' }}</p>
-  <div class="table-scroll" *ngIf="!loading && results.length && !dateError">
-    <table>
-      <thead><tr><th scope="col">Examen</th><th scope="col">Tipo</th><th scope="col">Fecha</th><th scope="col">Disponibilidad</th><th scope="col">Detalle</th></tr></thead>
-      <tbody>
-        <tr *ngFor="let result of visible" [class.selected]="selected?.id === result.id">
-          <td data-label="Examen">{{ result.title }}</td><td data-label="Tipo">{{ result.resultType }}</td>
-          <td data-label="Fecha">{{ (result.resultDate || result.publishedAt) ? ((result.resultDate || result.publishedAt) | date:'dd/MM/yyyy') : 'Sin fecha registrada' }}</td>
-          <td data-label="Disponibilidad"><span class="badge" [class.badge-green]="result.status === 'Publicado' && result.isVisibleToPatient" [class.badge-gray]="result.status !== 'Publicado' || !result.isVisibleToPatient">{{ result.status === 'Publicado' && result.isVisibleToPatient ? 'Disponible' : result.status }}</span></td>
-          <td data-label="Detalle"><button class="btn btn-secondary" type="button" (click)="open(result.id)" [disabled]="busy || detailLoading">Ver resultado</button></td>
-        </tr>
-      </tbody>
-    </table>
-    <p class="muted" *ngIf="!filtered.length">No hay resultados que coincidan con la búsqueda.</p>
-  </div>
-  <app-list-pager *ngIf="!dateError" [page]="page" [total]="filtered.length" [pageSize]="pageSize" (pageChange)="page = $event"></app-list-pager>
+  <p class="muted loading-message" role="status" *ngIf="loading">
+    Consultando resultados...
+  </p>
+
+  <!-- CONTENIDO DEL LISTADO -->
+  <ng-container *ngIf="!selected && !creating && !detailLoading">
+
+    <!-- FILTROS -->
+    <div class="filters" *ngIf="!loading && results.length">
+
+      <label class="search-filter">
+        Buscar examen
+        <input
+          type="search"
+          [(ngModel)]="search"
+          (ngModelChange)="filterChanged()"
+          placeholder="Nombre o tipo de resultado"
+          maxlength="200">
+      </label>
+
+      <label class="type-filter">
+        Tipo de resultado
+        <select
+          [(ngModel)]="type"
+          (ngModelChange)="filterChanged()">
+          <option value="">Todos los tipos</option>
+          <option *ngFor="let value of types" [value]="value">
+            {{ value }}
+          </option>
+        </select>
+      </label>
+
+      <label class="date-filter">
+        Desde
+        <input
+          type="date"
+          [(ngModel)]="from"
+          (ngModelChange)="filterChanged()">
+      </label>
+
+      <label class="date-filter">
+        Hasta
+        <input
+          type="date"
+          [(ngModel)]="to"
+          (ngModelChange)="filterChanged()">
+      </label>
+
+    </div>
+
+    <p class="error" *ngIf="dateError">{{ dateError }}</p>
+
+    <!-- CANTIDAD DE RESULTADOS -->
+    <div class="results-count" *ngIf="!loading && results.length && !dateError">
+      <span>Resultados encontrados</span>
+      <strong>{{ filtered.length }}</strong>
+    </div>
+
+    <!-- SIN RESULTADOS REGISTRADOS -->
+    <div class="empty-state" *ngIf="!loading && !results.length">
+      <div class="empty-icon">▤</div>
+      <h3>Sin resultados clínicos</h3>
+      <p>
+        {{ appointmentId
+          ? 'Todavía no se han registrado resultados para esta cita.'
+          : 'Aún no tienes resultados publicados disponibles.' }}
+      </p>
+    </div>
+
+    <!-- SIN COINCIDENCIAS -->
+    <div
+      class="empty-state"
+      *ngIf="!loading && results.length && !filtered.length && !dateError">
+      <h3>No encontramos resultados</h3>
+      <p>Prueba cambiando los filtros de búsqueda.</p>
+    </div>
+
+    <!-- TABLA -->
+    <div
+      class="table-scroll"
+      *ngIf="!loading && filtered.length && !dateError">
+
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Examen</th>
+            <th scope="col">Tipo</th>
+            <th scope="col">Fecha</th>
+            <th scope="col">Disponibilidad</th>
+            <th scope="col">Detalle</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          <tr *ngFor="let result of visible">
+
+            <td data-label="Examen">
+              <strong class="result-title">{{ result.title }}</strong>
+            </td>
+
+            <td data-label="Tipo">
+              {{ result.resultType }}
+            </td>
+
+            <td data-label="Fecha">
+              {{ (result.resultDate || result.publishedAt)
+                ? ((result.resultDate || result.publishedAt) | date:'dd/MM/yyyy')
+                : 'Sin fecha registrada' }}
+            </td>
+
+            <td data-label="Disponibilidad">
+              <span
+                class="badge"
+                [class.badge-green]="result.status === 'Publicado' && result.isVisibleToPatient"
+                [class.badge-gray]="result.status !== 'Publicado' || !result.isVisibleToPatient">
+                {{ result.status === 'Publicado' && result.isVisibleToPatient
+                  ? 'Disponible'
+                  : result.status }}
+              </span>
+            </td>
+
+            <td data-label="Detalle">
+              <button
+                class="btn btn-secondary btn-sm"
+                type="button"
+                (click)="open(result.id)"
+                [disabled]="busy || detailLoading || !!downloadingId">
+                Ver resultado →
+              </button>
+            </td>
+
+          </tr>
+        </tbody>
+      </table>
+
+    </div>
+
+    <!-- PAGINACIÓN -->
+    <app-list-pager
+      *ngIf="!dateError && filtered.length"
+      [page]="page"
+      [total]="filtered.length"
+      [pageSize]="pageSize"
+      (pageChange)="page = $event">
+    </app-list-pager>
+
+  </ng-container>
 </section>
 
+
+<!-- DETALLE O FORMULARIO DE RESULTADO -->
+<section
+  class="card detail"
+  *ngIf="selected || creating || detailLoading"
+  [attr.aria-busy]="detailLoading || busy">
+
+  <!-- CABECERA DEL DETALLE -->
+  <div class="detail-heading">
+    <div>
+      <span class="section-label">
+        {{ creating ? 'REGISTRO CLÍNICO' : 'INFORMACIÓN DEL EXAMEN' }}
+      </span>
+
+      <h3 *ngIf="selected">{{ selected.title }}</h3>
+      <h3 *ngIf="creating">Nuevo resultado</h3>
+
+      <p class="muted" *ngIf="selected as result">
+        {{ result.resultType }} ·
+        {{ (result.resultDate || result.publishedAt)
+          ? ((result.resultDate || result.publishedAt) | date:'dd/MM/yyyy')
+          : 'Sin fecha registrada' }}
+      </p>
+    </div>
+
+    <button
+      *ngIf="selected || creating"
+      class="btn btn-secondary"
+      type="button"
+      (click)="closeDetail()"
+      [disabled]="busy || !!downloadingId">
+      ← Volver a resultados
+    </button>
+  </div>
+
+  <p class="muted loading-message" role="status" *ngIf="detailLoading">
+    Consultando detalle...
+  </p>
+
+  <!-- INFORMACIÓN DEL RESULTADO -->
+  <ng-container *ngIf="selected as result">
+
+    <!-- RESUMEN -->
+    <div class="detail-section">
+      <h4>Resumen del resultado</h4>
+
+      <p class="summary" *ngIf="result.summary">
+        {{ result.summary }}
+      </p>
+
+      <p class="muted" *ngIf="!result.summary">
+        Consulta el informe adjunto para ver el contenido del resultado.
+      </p>
+    </div>
+
+    <!-- INFORMES ADJUNTOS -->
+    <div class="detail-section">
+      <div class="section-title">
+        <div>
+          <h4>Informes adjuntos</h4>
+          <p class="muted">Documentos relacionados con este examen.</p>
+        </div>
+
+        <span class="file-count">{{ result.files.length }}</span>
+      </div>
+
+      <div class="files" *ngIf="result.files.length">
+
+        <div class="file-item" *ngFor="let file of result.files">
+
+          <div class="file-icon">↓</div>
+
+          <div class="file-info">
+            <b>{{ file.fileName }}</b>
+
+            <small class="muted">
+              {{ file.sizeBytes === null
+                ? 'Tamaño no registrado'
+                : ((file.sizeBytes / 1024) | number:'1.0-0') + ' KB' }}
+            </small>
+          </div>
+
+          <button
+            class="btn btn-secondary btn-sm"
+            type="button"
+            (click)="download(file)"
+            [disabled]="busy || !!downloadingId">
+            {{ downloadingId === file.id ? 'Descargando...' : 'Descargar' }}
+          </button>
+
+        </div>
+
+      </div>
+
+      <p class="muted no-files" *ngIf="!result.files.length">
+        Este resultado todavía no tiene informes adjuntos.
+      </p>
+    </div>
+
+    <!-- PUBLICACIÓN -->
+    <div class="publication" *ngIf="result.canManage">
+
+      <h4>Publicación del resultado</h4>
+
+      <p>
+        {{ result.status === 'Publicado'
+          ? 'El resultado está publicado y disponible para el paciente. Retira la publicación para modificarlo o adjuntar archivos.'
+          : 'El resultado está pendiente. El paciente todavía no puede consultarlo.' }}
+      </p>
+
+      <div class="upload-panel" *ngIf="result.status === 'Pendiente'">
+
+        <div class="upload-description">
+          <div class="upload-icon">↑</div>
+
+          <div>
+            <strong>Adjuntar informe médico</strong>
+            <p>
+              Selecciona el documento correspondiente a este examen.
+            </p>
+            <small>
+              PDF, JPG o PNG · Máximo
+              {{ (limits?.maxFileSizeBytes || 0) / 1024 / 1024 }} MB
+            </small>
+          </div>
+        </div>
+
+        <label class="upload-control">
+          <span>Seleccionar archivo</span>
+
+          <input
+            type="file"
+            [accept]="limits?.extensions?.join(',') || ''"
+            (change)="upload($event)"
+            [disabled]="busy || !!downloadingId || !limits || hasUnsavedChanges">
+        </label>
+
+      </div>
+
+      <p class="muted" *ngIf="hasUnsavedChanges">
+        Guarda los cambios antes de adjuntar un informe o publicar.
+      </p>
+
+      <button
+        *ngIf="result.status === 'Publicado' || result.status === 'Pendiente'"
+        class="btn btn-primary publication-button"
+        type="button"
+        (click)="publication()"
+        [disabled]="busy || !!downloadingId || hasUnsavedChanges">
+        {{ result.status === 'Publicado'
+          ? 'Retirar publicación'
+          : 'Publicar para el paciente' }}
+      </button>
+
+    </div>
+
+  </ng-container>
+
+<!-- FORMULARIO DE REGISTRO O EDICIÓN -->
+<form
+  *ngIf="creating || (selected && selected.canManage && selected.status === 'Pendiente')"
+  #resultForm="ngForm"
+  (ngSubmit)="save()"
+  class="result-form">
+
+  <div class="form-heading">
+    <div>
+      <span class="section-label">REGISTRO CLÍNICO</span>
+      <h4>{{ creating ? 'Registrar nuevo resultado' : 'Editar resultado' }}</h4>
+      <p class="muted">
+        Completa los datos del examen y guarda el registro como pendiente.
+      </p>
+    </div>
+
+    <span class="form-status">Pendiente de publicación</span>
+  </div>
+
+  <div class="form-grid">
+
+    <!-- TIPO -->
+  <label class="form-field">
+    <span class="field-label">
+      Tipo de resultado <span class="required">*</span>
+    </span>
+
+    <input
+      name="resultType"
+      [(ngModel)]="form.resultType"
+      required
+      maxlength="100"
+      list="resultTypes"
+      placeholder="Ej. Laboratorio">
+
+    <datalist id="resultTypes">
+      <option value="Laboratorio"></option>
+      <option value="Ecografía"></option>
+    </datalist>
+
+    <small class="field-hint">
+      Escribe o selecciona la categoría del examen.
+    </small>
+  </label>
+
+    <!-- TÍTULO -->
+    <label class="form-field">
+      <span class="field-label">
+        Título del examen <span class="required">*</span>
+      </span>
+
+      <input
+        name="title"
+        [(ngModel)]="form.title"
+        required
+        maxlength="200"
+        placeholder="Ej. Hemograma completo">
+
+      <small class="field-hint">
+        Nombre específico del examen o procedimiento.
+      </small>
+    </label>
+
+    <!-- FECHA -->
+    <label class="form-field">
+      <span class="field-label">Fecha del resultado</span>
+
+      <input
+        name="resultDate"
+        type="date"
+        [(ngModel)]="form.resultDate">
+
+      <small class="field-hint">
+        Fecha en la que se realizó o emitió el examen.
+      </small>
+    </label>
+
+    <!-- RESUMEN -->
+    <label class="form-field form-field-wide">
+      <span class="field-label">Contenido o resumen</span>
+
+      <textarea
+        name="summary"
+        [(ngModel)]="form.summary"
+        rows="5"
+        maxlength="10000"
+        placeholder="Describe los hallazgos o las observaciones relevantes del examen...">
+      </textarea>
+
+      <div class="field-footer">
+        <small class="field-hint">
+          Información complementaria para el paciente. También puedes consultar el informe adjunto.
+        </small>
+
+        <small class="character-count">
+          {{ form.summary.length }}/10000
+        </small>
+      </div>
+    </label>
+
+  </div>
+
+  <div class="form-note">
+    <span class="note-icon">ⓘ</span>
+    <p>
+      El resultado se guardará como pendiente y todavía no estará disponible
+      para el paciente. Podrás adjuntar el informe y publicarlo posteriormente.
+    </p>
+  </div>
+
+  <div class="form-actions">
+    <button
+      class="btn btn-secondary"
+      type="button"
+      (click)="closeDetail()"
+      [disabled]="busy">
+      Cancelar
+    </button>
+
+    <button
+      class="btn btn-primary"
+      type="submit"
+      [disabled]="busy || resultForm.invalid || !form.title.trim() || !form.resultType.trim()">
+      {{ busy ? 'Guardando...' : 'Guardar pendiente' }}
+    </button>
+  </div>
+
+</form>
+
+</section>
+
+
+<!-- ALERTA DE DESCARGA -->
 <app-alert-modal
   *ngIf="downloadError"
   title="No se pudo descargar el informe"
@@ -45,38 +490,3 @@
   buttonText="Aceptar"
   (closed)="downloadError = ''">
 </app-alert-modal>
-
-<section class="card detail" *ngIf="selected || creating || detailLoading" [attr.aria-busy]="detailLoading || busy">
-  <p class="muted" role="status" *ngIf="detailLoading">Consultando detalle...</p>
-  <ng-container *ngIf="selected as result">
-    <h3>{{ result.title }}</h3>
-    <p class="muted">{{ result.resultType }} · {{ (result.resultDate || result.publishedAt) ? ((result.resultDate || result.publishedAt) | date:'dd/MM/yyyy') : 'Sin fecha registrada' }}</p>
-    <p class="summary" *ngIf="result.summary">{{ result.summary }}</p>
-    <p *ngIf="!result.summary" class="muted">Consulta el informe adjunto para ver el contenido del resultado.</p>
-    <ul class="files" *ngIf="result.files.length">
-      <li *ngFor="let file of result.files">
-        <div><b>{{ file.fileName }}</b><small class="muted">{{ file.sizeBytes === null ? 'Tamaño no registrado' : ((file.sizeBytes / 1024) | number:'1.0-0') + ' KB' }}</small></div>
-        <button class="btn btn-secondary" type="button" (click)="download(file)" [disabled]="busy || !!downloadingId">{{ downloadingId === file.id ? 'Descargando...' : 'Descargar informe' }}</button>
-      </li>
-    </ul>
-    <p class="muted" *ngIf="!result.files.length">Este resultado no tiene informes adjuntos.</p>
-    <div *ngIf="result.canManage" class="publication">
-      <p>{{ result.status === 'Publicado' ? 'Publicado para el paciente. Retira la publicación para modificarlo o adjuntar archivos.' : 'Pendiente: el paciente todavía no puede consultar este resultado.' }}</p>
-      <label *ngIf="result.status === 'Pendiente'" class="file-label">Adjuntar informe (PDF, JPG o PNG; hasta {{ (limits?.maxFileSizeBytes || 0) / 1024 / 1024 }} MB)
-        <input type="file" [accept]="limits?.extensions?.join(',') || ''" (change)="upload($event)" [disabled]="busy || !!downloadingId || !limits || hasUnsavedChanges">
-      </label>
-      <p class="muted" *ngIf="hasUnsavedChanges">Guarda los cambios antes de adjuntar un informe o publicar.</p>
-      <button *ngIf="result.status === 'Publicado' || result.status === 'Pendiente'" class="btn btn-primary" type="button" (click)="publication()" [disabled]="busy || !!downloadingId || hasUnsavedChanges">{{ result.status === 'Publicado' ? 'Retirar publicación' : 'Publicar para el paciente' }}</button>
-    </div>
-  </ng-container>
-  <form *ngIf="creating || (selected?.canManage && selected?.status === 'Pendiente')" #resultForm="ngForm" (ngSubmit)="save()" class="result-form">
-    <h3>{{ creating ? 'Nuevo resultado' : 'Editar resultado pendiente' }}</h3>
-    <label>Tipo de resultado<input name="resultType" [(ngModel)]="form.resultType" required maxlength="100" list="resultTypes"></label>
-    <datalist id="resultTypes"><option value="Laboratorio"></option><option value="Ecografía"></option></datalist>
-    <label>Título del examen<input name="title" [(ngModel)]="form.title" required maxlength="200"></label>
-    <label>Fecha del resultado<input name="resultDate" type="date" [(ngModel)]="form.resultDate"></label>
-    <label class="wide">Contenido o resumen<textarea name="summary" [(ngModel)]="form.summary" rows="6" maxlength="10000"></textarea></label>
-    <p class="muted wide">Guarda los cambios antes de publicar. También puedes publicar un resultado que tenga un informe adjunto.</p>
-    <button class="btn btn-primary" type="submit" [disabled]="busy || resultForm.invalid || !form.title.trim() || !form.resultType.trim()">{{ busy ? 'Guardando...' : 'Guardar pendiente' }}</button>
-  </form>
-</section>

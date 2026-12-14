@@ -1,7 +1,7 @@
 import { Component, DestroyRef, OnInit, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { CommonModule, Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize, forkJoin } from 'rxjs';
 import { ApiService } from '../../core/api.service';
@@ -10,7 +10,7 @@ import { AlertModalComponent } from '../../shared/alert-modal/alert-modal.compon
 import { ListPagerComponent } from '../../shared/list-pager/list-pager.component';
 
 @Component({
-  selector: 'app-results', standalone: true, imports: [CommonModule, FormsModule, RouterLink, AlertModalComponent, ListPagerComponent],
+  selector: 'app-results', standalone: true, imports: [CommonModule, FormsModule, AlertModalComponent, ListPagerComponent],
   templateUrl: './results.component.html', styleUrl: './results.component.css'
 })
 export class ResultsComponent implements OnInit {
@@ -39,8 +39,21 @@ export class ResultsComponent implements OnInit {
   page = 1;
   readonly pageSize = 8;
   form = { resultType: 'Laboratorio', title: '', summary: '', resultDate: '' };
+  private readonly router = inject(Router);
+  private readonly location = inject(Location);
+  fromSource: string | null = null;
+  returnTab: string | null = null;
 
-  ngOnInit(): void { this.load(); }
+  ngOnInit(): void {
+    this.route.queryParamMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(params => {
+        this.fromSource = params.get('from');
+        this.returnTab = params.get('tab');
+      });
+
+    this.load();
+  }
 
   load(): void {
     this.loading = true;
@@ -180,5 +193,43 @@ export class ResultsComponent implements OnInit {
       : error?.status === 0 ? 'No hay conexión con el servidor. Intenta nuevamente.' : fallback);
     if (showDownloadAlert) this.downloadError = message;
     else this.error = message;
+  }
+
+  goBack(): void {
+    if (this.fromSource === 'agenda') {
+      this.router.navigate(['/app/agenda'], {
+        queryParams: this.returnTab
+          ? { tab: this.returnTab }
+          : {}
+      });
+    } else if (this.fromSource === 'appointments') {
+      // Ruta registrada en tu ShellComponent.
+      this.router.navigate(['/app/appointments']);
+    } else if (window.history.length > 1) {
+      this.location.back();
+    } else {
+      this.router.navigate(['/app/agenda']);
+    }
+  }
+
+  closeDetail(): void {
+    if (this.busy || this.downloadingId || this.detailLoading) {
+      return;
+    }
+
+    const hasNewDraft = this.creating &&
+      !!(this.form.title.trim() || this.form.summary.trim());
+
+    if (
+      (this.hasUnsavedChanges || hasNewDraft) &&
+      !window.confirm('Hay cambios sin guardar. ¿Deseas salir y descartarlos?')
+    ) {
+      return;
+    }
+
+    this.selected = undefined;
+    this.creating = false;
+    this.error = '';
+    this.success = '';
   }
 }

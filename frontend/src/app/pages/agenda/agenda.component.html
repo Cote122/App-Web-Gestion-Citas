@@ -7,12 +7,10 @@
   </div>
 
   <p class="error" *ngIf="error">{{ error }}</p>
-  <p class="success" *ngIf="successMessage" style="color: #10b981; font-weight: 500; margin-bottom: 1rem;">
-    {{ successMessage }}
-  </p>
-
+  <p class="success" *ngIf="successMessage">{{ successMessage }}</p>
   <p class="muted" *ngIf="loading">Cargando agenda...</p>
 
+  <!-- FILTROS DE RANGO DE FECHAS -->
   <div class="agenda-filters" *ngIf="!loading">
     <label>Desde <input type="date" [(ngModel)]="fromDate"></label>
     <label>Hasta <input type="date" [(ngModel)]="toDate"></label>
@@ -20,126 +18,198 @@
     <button class="btn btn-secondary" type="button" *ngIf="appliedFrom || fromDate || toDate" (click)="clearDates()">Limpiar</button>
   </div>
   <p class="error" role="alert" *ngIf="dateError">{{ dateError }}</p>
-  <section class="agenda-calendar" *ngIf="!loading" aria-label="Calendario de citas del profesional">
-    <div class="month-heading">
-      <button class="btn btn-secondary" type="button" (click)="moveMonth(-1)" aria-label="Mes anterior">‹</button>
-      <strong>{{ monthLabel | titlecase }}</strong>
-      <button class="btn btn-secondary" type="button" (click)="moveMonth(1)" aria-label="Mes siguiente">›</button>
-    </div>
-    <div class="agenda-calendar-grid">
-      <span class="weekday" *ngFor="let day of weekdays">{{ day }}</span>
-      <ng-container *ngFor="let day of calendarDays">
-        <span *ngIf="!day" aria-hidden="true"></span>
-        <button *ngIf="day" type="button" class="calendar-cell" [disabled]="!day.count"
-                [class.selected]="selectedDay === day.date" [class.has-appointments]="day.count > 0"
-                [attr.aria-label]="day.date + ': ' + day.count + ' citas'" (click)="selectDay(day.date)">
-          <b>{{ day.date.slice(8) }}</b><small *ngIf="day.count">{{ day.count }} {{ day.count === 1 ? 'cita' : 'citas' }}</small>
+
+  <!-- WORKSPACE EN 2 COLUMNAS: CALENDARIO (IZQUIERDA) + CITAS (DERECHA) -->
+  <div class="agenda-workspace" *ngIf="!loading">
+    
+    <!-- COLUMNA IZQUIERDA: CALENDARIO -->
+    <aside class="agenda-calendar" aria-label="Calendario de citas del profesional">
+      <div class="month-heading">
+        <button class="btn btn-secondary" type="button" (click)="moveMonth(-1)" aria-label="Mes anterior">‹</button>
+        <strong>{{ monthLabel | titlecase }}</strong>
+        <button class="btn btn-secondary" type="button" (click)="moveMonth(1)" aria-label="Mes siguiente">›</button>
+      </div>
+      <div class="agenda-calendar-grid">
+        <span class="weekday" *ngFor="let day of weekdays">{{ day }}</span>
+        <ng-container *ngFor="let day of calendarDays">
+          <span *ngIf="!day" aria-hidden="true"></span>
+          <button *ngIf="day" type="button" class="calendar-cell" [disabled]="!day.count"
+                  [class.selected]="selectedDay === day.date" [class.has-appointments]="day.count > 0"
+                  [attr.aria-label]="day.date + ': ' + day.count + ' citas'"
+                  (click)="selectDay(day.date); agendaResults.scrollIntoView({ behavior: 'smooth', block: 'nearest' })">
+            <b>{{ day.date.slice(8) }}</b>
+            <span class="dot-indicator" *ngIf="day.count">{{ day.count }}</span>
+          </button>
+        </ng-container>
+      </div>
+      <p class="calendar-hint">Selecciona un día resaltado para filtrar tus citas.</p>
+    </aside>
+
+    <!-- COLUMNA DERECHA: PANEL DE CITAS -->
+    <div class="agenda-results-panel" #agendaResults>
+      
+      <!-- BANNER DE CONTEXTO (Indica qué día se está viendo) -->
+      <div class="results-banner">
+        <div>
+          <span class="eyebrow">{{ selectedDay ? 'Mostrando fecha seleccionada' : 'Vista general' }}</span>
+          <h3>{{ selectedDay ? (selectedDay | date:'EEEE dd/MM/yyyy':undefined:'es-PE' | titlecase) : 'Todas las fechas disponibles' }}</h3>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" *ngIf="selectedDay"
+                (click)="selectedDay = null; confirmedPage = attendedPage = otherPage = 1">
+          Ver todas las fechas
         </button>
+      </div>
+
+      <!-- PESTAÑAS DE ESTADO (Evitan apilar 3 listas largas hacia abajo) -->
+      <div class="status-tabs">
+        <button type="button" class="status-tab" [class.active]="activeTab === 'confirmed'" (click)="setTab('confirmed')">
+          Confirmadas <span class="tab-badge">{{ confirmedAppointments.length }}</span>
+        </button>
+        <button type="button" class="status-tab" [class.active]="activeTab === 'attended'" (click)="setTab('attended')">
+          Atendidas <span class="tab-badge green">{{ attendedAppointments.length }}</span>
+        </button>
+        <button type="button" class="status-tab" [class.active]="activeTab === 'other'" (click)="setTab('other')">
+          Historial / Otras <span class="tab-badge gray">{{ otherAppointments.length }}</span>
+        </button>
+      </div>
+
+      <!-- PESTAÑA 1: CITAS CONFIRMADAS -->
+      <ng-container *ngIf="activeTab === 'confirmed'">
+        <div class="list" *ngIf="confirmedAppointments.length; else noConfirmed">
+          <article *ngFor="let item of visibleConfirmed"
+                   class="appointment"
+                   [class.selected]="detail?.id === item.id"
+                   (click)="select(item)">
+            <div class="main">
+              <div class="patient-row">
+                <b>{{ item.patientName }}</b>
+                <span class="badge" [ngClass]="badgeClass(item.status)">{{ item.status }}</span>
+              </div>
+              <span>{{ item.specialty }} · {{ item.office }}</span>
+              <small>{{ item.reason || 'Sin motivo registrado' }}</small>
+            </div>
+            
+            <div class="datetime-box">
+              <b>{{ item.startAt | date:'HH:mm' }}</b>
+              <small>{{ item.startAt | date:'dd/MM/yyyy' }}</small>
+            </div>
+
+            <div class="actions" (click)="$event.stopPropagation()">
+              <a class="btn btn-primary" [routerLink]="['/app/agenda/atencion', item.id]" [queryParams]="{ from: 'agenda', tab: activeTab }" (click)="saveAgendaScrollPosition()">Atender</a>
+              <button type="button" class="btn btn-secondary" (click)="documentsAppointment = item">Documentos</button>
+              <a class="btn btn-secondary"
+                [routerLink]="['/app/results/appointments', item.id]"
+                [queryParams]="{ from: 'agenda', tab: activeTab }"
+                (click)="saveAgendaScrollPosition()">
+                Resultados
+              </a>
+              <a class="btn btn-secondary"
+                [routerLink]="['/app/prescriptions/appointments', item.id]"
+                [queryParams]="{ from: 'agenda', tab: activeTab }"
+                (click)="saveAgendaScrollPosition()">
+                Recetas
+              </a>
+              <button type="button" class="btn btn-secondary" (click)="openRescheduleModal(item)">Reprogramar</button>
+              <button type="button" class="btn btn-danger" (click)="promptCancelAppointment(item.id)">Cancelar</button>
+            </div>
+          </article>
+        </div>
+        <app-list-pager *ngIf="confirmedAppointments.length" [page]="confirmedPage" [total]="confirmedAppointments.length" [pageSize]="pageSize" (pageChange)="confirmedPage = $event"></app-list-pager>
+        <ng-template #noConfirmed>
+          <div class="empty">No tienes citas confirmadas para esta selección.</div>
+        </ng-template>
       </ng-container>
-    </div>
-    <button type="button" class="btn btn-secondary clear-day" *ngIf="selectedDay" (click)="selectedDay = null; confirmedPage = attendedPage = otherPage = 1">Mostrar todas las fechas</button>
-  </section>
 
-  <div *ngIf="!loading">
-    <!-- SECCIÓN 1: CITAS CONFIRMADAS (Con botones de acción completos) -->
-    <h3 style="font-size: 1rem; color: #1e293b; margin-bottom: 0.75rem; border-bottom: 2px solid #e2e8f0; padding-bottom: 0.35rem;">
-      Citas Confirmadas ({{ confirmedAppointments.length }})
-    </h3>
+      <!-- PESTAÑA 2: CITAS ATENDIDAS -->
+      <ng-container *ngIf="activeTab === 'attended'">
+        <div class="list" *ngIf="attendedAppointments.length; else noAttended">
+          <article *ngFor="let item of visibleAttended"
+                   class="appointment"
+                   [class.selected]="detail?.id === item.id"
+                   (click)="select(item)">
+            <div class="main">
+              <div class="patient-row">
+                <b>{{ item.patientName }}</b>
+                <span class="badge" [ngClass]="badgeClass(item.status)">{{ item.status }}</span>
+              </div>
+              <span>{{ item.specialty }} · {{ item.office }}</span>
+              <small>{{ item.reason || 'Sin motivo registrado' }}</small>
+            </div>
 
-    <div class="list" *ngIf="confirmedAppointments.length">
-      <article
-        *ngFor="let item of visibleConfirmed"
-        class="appointment"
-        [class.selected]="detail?.id === item.id"
-        (click)="select(item)">
-        <div class="main">
-          <b>{{ item.patientName }}</b>
-          <span>{{ item.specialty }} · {{ item.office }}</span>
-          <small>{{ item.reason || 'Sin motivo registrado' }}</small>
+            <div class="datetime-box">
+              <b>{{ item.startAt | date:'HH:mm' }}</b>
+              <small>{{ item.startAt | date:'dd/MM/yyyy' }}</small>
+            </div>
+
+            <div class="actions" (click)="$event.stopPropagation()">
+              <a class="btn btn-info" [routerLink]="['/app/agenda/atencion', item.id]" [queryParams]="{ from: 'agenda', tab: activeTab }" (click)="saveAgendaScrollPosition()">Ver registro médico</a>
+              <button type="button" class="btn btn-secondary" (click)="documentsAppointment = item">Documentos</button>
+              <a class="btn btn-secondary"
+                [routerLink]="['/app/results/appointments', item.id]"
+                [queryParams]="{ from: 'agenda', tab: activeTab }"
+                (click)="saveAgendaScrollPosition()">
+                Resultados
+              </a>
+              <a class="btn btn-secondary"
+                [routerLink]="['/app/prescriptions/appointments', item.id]"
+                [queryParams]="{ from: 'agenda', tab: activeTab }"
+                (click)="saveAgendaScrollPosition()">
+                Recetas
+              </a>
+            </div>
+          </article>
         </div>
-        <div><small>Fecha</small><b>{{ item.startAt | date:'dd/MM/yyyy' }}</b></div>
-        <div><small>Hora</small><b>{{ item.startAt | date:'HH:mm' }}</b></div>
-        <div><span class="badge" [ngClass]="badgeClass(item.status)">{{ item.status }}</span></div>
-        
-        <div class="actions" style="display: flex; gap: 0.5rem; align-items: center;" (click)="$event.stopPropagation()">
-          <a class="btn btn-primary" [routerLink]="['/app/agenda/atencion', item.id]">Atender</a>
-          <button type="button" class="btn btn-secondary" (click)="documentsAppointment = item">Documentos</button>
-          <a class="btn btn-secondary" [routerLink]="['/app/results/appointments', item.id]">Resultados</a>
-          <a class="btn btn-secondary" [routerLink]="['/app/prescriptions/appointments', item.id]">Recetas</a>
-          <button type="button" class="btn btn-secondary" (click)="openRescheduleModal(item)">Reprogramar</button>
-          <button type="button" class="btn btn-danger" (click)="promptCancelAppointment(item.id)">Cancelar</button>
+        <app-list-pager *ngIf="attendedAppointments.length" [page]="attendedPage" [total]="attendedAppointments.length" [pageSize]="pageSize" (pageChange)="attendedPage = $event"></app-list-pager>
+        <ng-template #noAttended>
+          <div class="empty">No hay citas atendidas para esta selección.</div>
+        </ng-template>
+      </ng-container>
+
+      <!-- PESTAÑA 3: HISTORIAL Y OTROS ESTADOS -->
+      <ng-container *ngIf="activeTab === 'other'">
+        <div class="list" *ngIf="otherAppointments.length; else noOther">
+          <article *ngFor="let item of visibleOther"
+                   class="appointment other-state"
+                   [class.selected]="detail?.id === item.id"
+                   (click)="select(item)">
+            <div class="main">
+              <div class="patient-row">
+                <b>{{ item.patientName }}</b>
+                <span class="badge" [ngClass]="badgeClass(item.status)">{{ item.status }}</span>
+              </div>
+              <span>{{ item.specialty }} · {{ item.office }}</span>
+              <small>{{ item.reason || 'Sin motivo registrado' }}</small>
+            </div>
+
+            <div class="datetime-box">
+              <b>{{ item.startAt | date:'HH:mm' }}</b>
+              <small>{{ item.startAt | date:'dd/MM/yyyy' }}</small>
+            </div>
+
+            <div class="actions" (click)="$event.stopPropagation()">
+              <button type="button" class="btn btn-secondary" (click)="documentsAppointment = item">Documentos</button>
+              <a class="btn btn-secondary"
+                [routerLink]="['/app/results/appointments', item.id]"
+                [queryParams]="{ from: 'agenda', tab: activeTab }"
+                (click)="saveAgendaScrollPosition()">
+                Resultados
+              </a>
+              <a class="btn btn-secondary"
+                [routerLink]="['/app/prescriptions/appointments', item.id]"
+                [queryParams]="{ from: 'agenda', tab: activeTab }"
+                (click)="saveAgendaScrollPosition()">
+                Recetas
+              </a>
+            </div>
+          </article>
         </div>
-      </article>
+        <app-list-pager *ngIf="otherAppointments.length" [page]="otherPage" [total]="otherAppointments.length" [pageSize]="pageSize" (pageChange)="otherPage = $event"></app-list-pager>
+        <ng-template #noOther>
+          <div class="empty">No hay citas canceladas o reprogramadas para esta selección.</div>
+        </ng-template>
+      </ng-container>
+
     </div>
-    <app-list-pager [page]="confirmedPage" [total]="confirmedAppointments.length" [pageSize]="pageSize" (pageChange)="confirmedPage = $event"></app-list-pager>
-    <div class="empty" *ngIf="!confirmedAppointments.length" style="margin-bottom: 2rem;">
-      No tienes citas confirmadas pendientes.
-    </div>
-
-    <!-- SECCIÓN 2: CITAS ATENDIDAS (Con botón para ver el Registro Médico) -->
-    <div *ngIf="attendedAppointments.length" style="margin-top: 2rem;">
-      <h3 style="font-size: 1rem; color: #059669; margin-bottom: 0.75rem; border-bottom: 2px solid #d1fae5; padding-bottom: 0.35rem;">
-        Citas Atendidas ({{ attendedAppointments.length }})
-      </h3>
-
-      <div class="list">
-        <article
-          *ngFor="let item of visibleAttended"
-          class="appointment"
-          [class.selected]="detail?.id === item.id"
-          (click)="select(item)">
-          <div class="main">
-            <b>{{ item.patientName }}</b>
-            <span>{{ item.specialty }} · {{ item.office }}</span>
-            <small>{{ item.reason || 'Sin motivo registrado' }}</small>
-          </div>
-          <div><small>Fecha</small><b>{{ item.startAt | date:'dd/MM/yyyy' }}</b></div>
-          <div><small>Hora</small><b>{{ item.startAt | date:'HH:mm' }}</b></div>
-          <div><span class="badge" [ngClass]="badgeClass(item.status)">{{ item.status }}</span></div>
-          
-          <div class="actions" style="display: flex; gap: 0.5rem; align-items: center;" (click)="$event.stopPropagation()">
-            <a class="btn btn-info" [routerLink]="['/app/agenda/atencion', item.id]">Ver registro médico</a>
-            <button type="button" class="btn btn-secondary" (click)="documentsAppointment = item">Documentos</button>
-            <a class="btn btn-secondary" [routerLink]="['/app/results/appointments', item.id]">Resultados</a>
-            <a class="btn btn-secondary" [routerLink]="['/app/prescriptions/appointments', item.id]">Recetas</a>
-          </div>
-        </article>
-      </div>
-      <app-list-pager [page]="attendedPage" [total]="attendedAppointments.length" [pageSize]="pageSize" (pageChange)="attendedPage = $event"></app-list-pager>
-    </div>
-
-    <!-- SECCIÓN 3: HISTORIAL Y OTROS ESTADOS (Canceladas, Reprogramadas, etc.) -->
-    <div *ngIf="otherAppointments.length" style="margin-top: 2rem;">
-      <h3 style="font-size: 1rem; color: #64748b; margin-bottom: 0.75rem; border-bottom: 1px solid #e2e8f0; padding-bottom: 0.35rem;">
-        Historial y otros estados ({{ otherAppointments.length }})
-      </h3>
-
-      <div class="list">
-        <article
-          *ngFor="let item of visibleOther"
-          class="appointment"
-          [class.selected]="detail?.id === item.id"
-          (click)="select(item)"
-          style="background-color: #f8fafc; opacity: 0.85;">
-          <div class="main">
-            <b>{{ item.patientName }}</b>
-            <span>{{ item.specialty }} · {{ item.office }}</span>
-            <small>{{ item.reason || 'Sin motivo registrado' }}</small>
-          </div>
-          <div><small>Fecha</small><b>{{ item.startAt | date:'dd/MM/yyyy' }}</b></div>
-          <div><small>Hora</small><b>{{ item.startAt | date:'HH:mm' }}</b></div>
-          <div><span class="badge" [ngClass]="badgeClass(item.status)">{{ item.status }}</span></div>
-          <div class="actions" (click)="$event.stopPropagation()">
-            <button type="button" class="btn btn-secondary" (click)="documentsAppointment = item">Documentos</button>
-          <a class="btn btn-secondary" [routerLink]="['/app/results/appointments', item.id]">Resultados</a>
-          <a class="btn btn-secondary" [routerLink]="['/app/prescriptions/appointments', item.id]">Recetas</a>
-          </div>
-        </article>
-      </div>
-      <app-list-pager [page]="otherPage" [total]="otherAppointments.length" [pageSize]="pageSize" (pageChange)="otherPage = $event"></app-list-pager>
-    </div>
-
-    <div class="empty" *ngIf="!filteredItems.length">{{ items.length ? 'No hay citas en las fechas seleccionadas.' : 'No existen citas registradas.' }}</div>
   </div>
 </section>
 
