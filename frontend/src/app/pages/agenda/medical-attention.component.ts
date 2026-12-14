@@ -42,8 +42,6 @@ export class MedicalAttentionComponent implements OnInit {
   toDate = '';
   historyPage = 1;
   readonly pageSize = 8;
-  returnTab: string | null = null;
-
   get dateError(): string { return this.fromDate && this.toDate && this.fromDate > this.toDate ? 'La fecha Desde no puede ser posterior a Hasta.' : ''; }
   get filteredHistory(): ProfessionalAgendaItem[] {
     if (this.dateError) return [];
@@ -85,8 +83,6 @@ export class MedicalAttentionComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    this.returnTab = this.route.snapshot.queryParamMap.get('tab');
-
     this.route.paramMap.subscribe(params => {
       const id = params.get('appointmentId');
 
@@ -186,11 +182,7 @@ export class MedicalAttentionComponent implements OnInit {
   }
 
   goBack(): void {
-    this.router.navigate(['/app/agenda'], {
-      queryParams: this.returnTab
-        ? { tab: this.returnTab }
-        : {}
-    });
+    this.router.navigate(['/app/agenda']);
   }
 
   badgeClass(status: string): string {

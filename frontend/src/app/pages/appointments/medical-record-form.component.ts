@@ -98,7 +98,7 @@ export class MedicalRecordFormComponent implements OnInit {
       appointmentId: this.appointmentId(),
       patientId: this.patientId(),
       professionalId: this.professionalId(),
-      attentionDate: this.record.attentionDate,
+      attentionDate: `${this.record.attentionDate}T00:00:00-05:00`,
       reason: this.record.reason.trim(),
       observations: this.record.observations?.trim() ?? '',
       diagnosis: this.record.diagnosis.trim(),

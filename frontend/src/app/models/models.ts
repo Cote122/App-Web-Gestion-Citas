@@ -266,3 +266,36 @@ export interface AppointmentChangeRequest {
   reviewedAt: string | null;
   adminComment: string | null;
 }
+
+export interface ProfessionalAttentionReportItem {
+  id: string;
+  appointmentId: string;
+  appointmentCode: string;
+  patientName: string;
+  patientDni: string;
+  specialty: string;
+  office: string;
+  attentionDate: string;
+  reason: string | null;
+  diagnosis: string | null;
+}
+
+export interface ProfessionalAttentionReportSummary {
+  totalAttentions: number;
+  uniquePatients: number;
+  averagePerDay: number;
+}
+
+export interface ProfessionalAttentionReportResponse {
+  professionalName: string;
+  specialtyName: string;
+  startDate: string;
+  endDate: string;
+  patientDni: string;
+  page: number;
+  pageSize: number;
+  totalRecords: number;
+  totalPages: number;
+  summary: ProfessionalAttentionReportSummary;
+  items: ProfessionalAttentionReportItem[];
+}
