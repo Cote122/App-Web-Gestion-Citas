@@ -16,6 +16,7 @@ public class FollowUpPlanSqlSchemaTests
         Assert.Contains("CREATE TABLE dbo.FollowUpPlans", sql);
         Assert.Contains("COL_LENGTH(N'dbo.FollowUpPlans', N'MedicalRecordId')", sql);
         Assert.Contains("FROM sys.partitions", sql);
+        Assert.Contains(";THROW 51021", sql);
         Assert.Contains("DROP TABLE dbo.FollowUpPlans", sql);
         Assert.Contains("FK_FollowUpPlans_MedicalRecords", sql);
         Assert.Contains("FK_FollowUpPlans_Appointments", sql);
