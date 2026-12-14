@@ -14,6 +14,9 @@ public class FollowUpPlanSqlSchemaTests
         var sql = await File.ReadAllTextAsync(path);
 
         Assert.Contains("CREATE TABLE dbo.FollowUpPlans", sql);
+        Assert.Contains("COL_LENGTH(N'dbo.FollowUpPlans', N'MedicalRecordId')", sql);
+        Assert.Contains("FROM sys.partitions", sql);
+        Assert.Contains("DROP TABLE dbo.FollowUpPlans", sql);
         Assert.Contains("FK_FollowUpPlans_MedicalRecords", sql);
         Assert.Contains("FK_FollowUpPlans_Appointments", sql);
         Assert.Contains("FK_FollowUpPlans_Users", sql);
