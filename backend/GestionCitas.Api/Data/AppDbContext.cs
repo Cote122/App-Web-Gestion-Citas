@@ -25,6 +25,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<ProfessionalAbsence> ProfessionalAbsences => Set<ProfessionalAbsence>();
     public DbSet<AppointmentChangeRequest> AppointmentChangeRequests => Set<AppointmentChangeRequest>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<AppointmentFeedback> AppointmentFeedbacks => Set<AppointmentFeedback>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -268,6 +269,36 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.HasIndex(x => x.ReviewedByAdminId)
                 .HasFilter("[ReviewedByAdminId] IS NOT NULL")
                 .HasDatabaseName("IX_AppointmentChangeRequests_ReviewedByAdminId");
+        });
+
+        modelBuilder.Entity<AppointmentFeedback>(entity =>
+        {
+            entity.ToTable("AppointmentFeedbacks", table =>
+            {
+                table.HasCheckConstraint(
+                    "CK_AppointmentFeedbacks_Rating",
+                    "[Rating] >= 1 AND [Rating] <= 5");
+            });
+
+            entity.Property(x => x.Id)
+                .HasDefaultValueSql("(NEWID())");
+
+            entity.Property(x => x.Comment)
+                .HasMaxLength(1000);
+
+            entity.Property(x => x.CreatedAt)
+                .HasDefaultValueSql(
+                    "(TODATETIMEOFFSET(SYSUTCDATETIME(), '-05:00'))");
+
+            entity.HasOne(x => x.Appointment)
+                .WithOne()
+                .HasForeignKey<AppointmentFeedback>(x => x.AppointmentId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_AppointmentFeedbacks_Appointments");
+
+            entity.HasIndex(x => x.AppointmentId)
+                .IsUnique()
+                .HasDatabaseName("UX_AppointmentFeedbacks_AppointmentId");
         });
     }
 }

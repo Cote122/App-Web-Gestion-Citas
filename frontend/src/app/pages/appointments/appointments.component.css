@@ -208,3 +208,202 @@ h3 { margin: 0; color: var(--primary-dark); }
   .date-group .list { padding: 8px; }
   .row-actions .btn { flex: 1 1 auto; }
 }
+
+/* Valoraciones */
+.feedback-sent {
+  color: var(--success);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.feedback-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  background: rgba(15, 23, 42, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.feedback-modal {
+  width: min(540px, 100%);
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  background: white;
+  border-radius: 16px;
+  padding: 24px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+}
+
+.feedback-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.feedback-header h2 {
+  margin: 0;
+}
+
+.feedback-header p,
+.feedback-question p {
+  color: var(--muted);
+  margin: 5px 0 0;
+}
+
+.feedback-close {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 27px;
+  cursor: pointer;
+}
+
+.feedback-appointment {
+  display: grid;
+  gap: 4px;
+  padding: 13px;
+  margin-top: 18px;
+  border-radius: 10px;
+  background: #f5f8fb;
+}
+
+.feedback-appointment b {
+  color: var(--primary-dark);
+}
+
+.feedback-appointment span,
+.feedback-appointment small {
+  color: var(--muted);
+}
+
+.feedback-question {
+  text-align: center;
+  margin: 22px 0 16px;
+}
+
+.feedback-question h3 {
+  font-size: 16px;
+}
+
+.feedback-options {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.feedback-face {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding: 12px 4px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: white;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.feedback-face span {
+  font-size: 30px;
+}
+
+.feedback-face small {
+  color: var(--muted);
+  font-size: 11px;
+  text-align: center;
+}
+
+.feedback-face:hover,
+.feedback-face.selected {
+  border-color: var(--primary);
+  background: #eef6ff;
+}
+
+.feedback-face.selected {
+  outline: 2px solid var(--primary);
+}
+
+.feedback-comment {
+  display: grid;
+  gap: 7px;
+  margin-top: 22px;
+}
+
+.feedback-comment label {
+  font-weight: 700;
+  color: var(--primary-dark);
+}
+
+.feedback-comment label span {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.feedback-comment textarea {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  padding: 11px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font: inherit;
+}
+
+.feedback-comment > small {
+  color: var(--muted);
+  text-align: right;
+}
+
+.feedback-notice {
+  display: flex;
+  gap: 9px;
+  padding: 12px;
+  margin-top: 16px;
+  border-radius: 9px;
+  background: #f0f6ff;
+  color: #345574;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.feedback-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+@media (max-width: 480px) {
+  .feedback-modal {
+    padding: 18px;
+  }
+
+  .feedback-options {
+    gap: 4px;
+  }
+
+  .feedback-face {
+    padding: 10px 2px;
+  }
+
+  .feedback-face span {
+    font-size: 25px;
+  }
+
+  .feedback-face small {
+    font-size: 9px;
+  }
+
+  .feedback-actions {
+    flex-direction: column-reverse;
+  }
+
+  .feedback-actions .btn {
+    width: 100%;
+  }
+}

@@ -267,6 +267,63 @@ export interface AppointmentChangeRequest {
   adminComment: string | null;
 }
 
+export interface PatientAppointmentFeedback {
+  appointmentId: string;
+  rating: number;
+  comment: string | null;
+  createdAt: string;
+}
+
+export interface CreateAppointmentFeedbackRequest {
+  rating: number;
+  comment: string | null;
+}
+
+export interface AdminAppointmentFeedbackFilters {
+  from?: string;
+  to?: string;
+  rating?: number;
+  professionalId?: string;
+  patientId?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface AdminAppointmentFeedbackItem {
+  id: string;
+  appointmentId: string;
+  appointmentCode: string;
+  patientId: string;
+  patientName: string;
+  patientDni: string;
+  professionalId: string;
+  professionalName: string;
+  specialtyName: string;
+  appointmentStartAt: string;
+  rating: number;
+  comment: string | null;
+  createdAt: string;
+}
+
+export interface AdminAppointmentFeedbackPage {
+  items: AdminAppointmentFeedbackItem[];
+  page: number;
+  pageSize: number;
+  totalItems: number;
+  totalPages: number;
+}
+
+export interface RatingDistribution {
+  rating: number;
+  count: number;
+}
+
+export interface AdminAppointmentFeedbackSummary {
+  totalFeedbacks: number;
+  averageRating: number | null;
+  distribution: RatingDistribution[];
+}
+
 export interface ProfessionalAttentionReportItem {
   id: string;
   appointmentId: string;
