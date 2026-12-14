@@ -6,6 +6,45 @@
 SET XACT_ABORT ON;
 GO
 
+/*
+    Algunas bases pueden contener una tabla FollowUpPlans creada previamente
+    con una estructura incompleta. Si no tiene registros, se reemplaza por la
+    estructura oficial. Si contiene información, el script se detiene para no
+    eliminar datos que necesiten una migración específica.
+*/
+IF OBJECT_ID(N'dbo.FollowUpPlans', N'U') IS NOT NULL
+   AND
+   (
+       COL_LENGTH(N'dbo.FollowUpPlans', N'Id') IS NULL
+       OR COL_LENGTH(N'dbo.FollowUpPlans', N'MedicalRecordId') IS NULL
+       OR COL_LENGTH(N'dbo.FollowUpPlans', N'AppointmentId') IS NULL
+       OR COL_LENGTH(N'dbo.FollowUpPlans', N'PatientId') IS NULL
+       OR COL_LENGTH(N'dbo.FollowUpPlans', N'ProfessionalId') IS NULL
+       OR COL_LENGTH(N'dbo.FollowUpPlans', N'Content') IS NULL
+       OR COL_LENGTH(N'dbo.FollowUpPlans', N'NextControlDate') IS NULL
+       OR COL_LENGTH(N'dbo.FollowUpPlans', N'IsVisibleToPatient') IS NULL
+       OR COL_LENGTH(N'dbo.FollowUpPlans', N'CreatedAt') IS NULL
+       OR COL_LENGTH(N'dbo.FollowUpPlans', N'UpdatedAt') IS NULL
+   )
+BEGIN
+    IF EXISTS
+    (
+        SELECT 1
+        FROM sys.partitions
+        WHERE object_id = OBJECT_ID(N'dbo.FollowUpPlans')
+          AND index_id IN (0, 1)
+          AND rows > 0
+    )
+    BEGIN
+        THROW 51021,
+            'FollowUpPlans tiene una estructura anterior y contiene registros. No se realizaron cambios para evitar perdida de datos.',
+            1;
+    END;
+
+    DROP TABLE dbo.FollowUpPlans;
+END;
+GO
+
 IF OBJECT_ID(N'dbo.FollowUpPlans', N'U') IS NULL
 BEGIN
     CREATE TABLE dbo.FollowUpPlans
