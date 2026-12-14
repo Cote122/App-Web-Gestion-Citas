@@ -11,6 +11,7 @@ import { AppointmentChangeRequest } from '../models/models';
 import { PatientAppointmentFeedback, CreateAppointmentFeedbackRequest } from '../models/models';
 import { AdminAppointmentFeedbackFilters, AdminAppointmentFeedbackPage, AdminAppointmentFeedbackSummary } from '../models/models';
 import { ProfessionalAttentionReportResponse } from '../models/models';
+import { PatientFollowUpPlan, ProfessionalFollowUpPlan, SaveFollowUpPlanRequest } from '../models/models';
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   constructor(private readonly http: HttpClient) {}
@@ -236,6 +237,28 @@ export class ApiService {
   professionalChangeRequests() {
     return this.http.get<AppointmentChangeRequest[]>(
       '/api/professional/agenda/change-requests'
+    );
+  }
+
+  professionalFollowUpPlan(appointmentId: string) {
+    return this.http.get<ProfessionalFollowUpPlan | null>(
+      `/api/follow-up-plans/appointment/${appointmentId}`
+    );
+  }
+
+  saveFollowUpPlan(
+    appointmentId: string,
+    payload: SaveFollowUpPlanRequest
+  ) {
+    return this.http.put<ProfessionalFollowUpPlan>(
+      `/api/follow-up-plans/appointment/${appointmentId}`,
+      payload
+    );
+  }
+
+  myFollowUpPlans() {
+    return this.http.get<PatientFollowUpPlan[]>(
+      '/api/follow-up-plans/mine'
     );
   }
 

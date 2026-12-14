@@ -43,6 +43,9 @@ builder.Services.AddSingleton<AuditService>();
 // HU-36: valoración de atenciones
 builder.Services.AddScoped<AppointmentFeedbackService>();
 
+// HU-21: plan de seguimiento posterior a una atención registrada.
+builder.Services.AddScoped<FollowUpPlanService>();
+
 // HU-28: reporte de atenciones de un profesional
 builder.Services.AddScoped<ProfessionalAttentionReportService>();
 builder.Services.AddScoped<ProfessionalAttentionReportExportService>();

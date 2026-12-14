@@ -237,6 +237,38 @@ export interface MedicalRecord {
   updatedAt?: string;
 }
 
+export interface SaveFollowUpPlanRequest {
+  content: string;
+  nextControlDate: string | null;
+  isVisibleToPatient: boolean;
+}
+
+export interface ProfessionalFollowUpPlan {
+  id: string;
+  medicalRecordId: string;
+  appointmentId: string;
+  patientId: string;
+  professionalId: string;
+  content: string;
+  nextControlDate: string | null;
+  isVisibleToPatient: boolean;
+  createdAt: string;
+  updatedAt: string | null;
+}
+
+export interface PatientFollowUpPlan {
+  id: string;
+  appointmentId: string;
+  appointmentCode: string;
+  professionalName: string;
+  specialtyName: string;
+  attentionDate: string;
+  content: string;
+  nextControlDate: string | null;
+  createdAt: string;
+  updatedAt: string | null;
+}
+
 export interface AdminAppointmentChangeRequest {
   id: string;
   appointmentId: string;

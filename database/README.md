@@ -13,6 +13,8 @@ La API utiliza Entity Framework Core. En el entorno compartido del equipo ya exi
 - `11_recetas_indicaciones.sql`: valida el catálogo existente de recetas/indicaciones y agrega índices no únicos, conservando defaults y datos. Ver [HU-16](../docs/PRESCRIPTIONS.md).
 - `14_horarios_administrador.sql`: agrega la agenda semanal por profesional y el estado de habilitación de cupos existentes. Ejecutar antes de publicar el backend nuevo. No afecta citas actuales; el administrador configura cada agenda desde Profesionales → Horarios.
 - `16_bitacora_auditoria.sql`: HU-33. Crea la tabla `AuditLogs` (bitácora de auditoría) y su índice por fecha, solo si no existen. No modifica otras tablas. Ejecutar antes de publicar el backend; el resultado debe mostrar `AuditLogs = OK`. Si falta, la API sigue funcionando pero no guarda la bitácora.
+- `17_valoracion_de_atencion.sql`: HU-36. Crea las valoraciones de citas atendidas, su relación con la cita y la restricción de una valoración por atención.
+- `18_plan_seguimiento.sql`: HU-21. Crea los planes de seguimiento vinculados al registro médico, cita, paciente y profesional. Ejecutar antes de publicar; el resultado debe mostrar `FollowUpPlans = OK`, cuatro claves foráneas y cuatro índices (incluida la clave primaria).
 
 Si ya están creados el historial y el motivo y solo falta reparar el índice, ejecutar `08_corregir_indice_auditoria.sql` y comprobar que `IsUnique = 0`. Para instalar el historial o completar una ejecución parcial, ejecutar el `07_historia_medica.sql` actualizado; su resultado debe mostrar `Reason = OK`, `MedicalRecords = OK` y `AuditIndexIsUnique = 0`. Este 07 ya incluye la reparación del índice y no necesita ejecutar el 08 a continuación.
 

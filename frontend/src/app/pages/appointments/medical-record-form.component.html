@@ -127,4 +127,75 @@
 
   </form>
 
+  <section class="follow-up-panel" *ngIf="readonly()">
+    <div class="follow-up-heading">
+      <div>
+        <span class="follow-up-label">PLAN POSTERIOR A LA ATENCIÓN</span>
+        <h3>{{ followUpPlan ? 'Plan de seguimiento' : 'Registrar plan de seguimiento' }}</h3>
+        <p>Define las acciones posteriores y decide si estarán disponibles para el paciente.</p>
+      </div>
+      <span class="follow-up-status" [class.visible]="followUpVisibleToPatient">
+        {{ followUpVisibleToPatient ? 'Visible para el paciente' : 'Uso interno' }}
+      </span>
+    </div>
+
+    <p class="loading-message" *ngIf="followUpLoading">
+      Cargando plan de seguimiento...
+    </p>
+
+    <ng-container *ngIf="!followUpLoading">
+      <div class="error-banner" *ngIf="followUpError">
+        {{ followUpError }}
+      </div>
+
+      <div class="success-banner" *ngIf="followUpSuccess">
+        {{ followUpSuccess }}
+      </div>
+
+      <div class="form-field">
+        <label for="followUpContent">Recomendaciones y acciones de seguimiento *</label>
+        <textarea
+          id="followUpContent"
+          rows="5"
+          maxlength="2000"
+          [(ngModel)]="followUpContent"
+          [disabled]="followUpSaving"
+          placeholder="Ej. Realizar control en una semana, continuar tratamiento y vigilar signos de alarma...">
+        </textarea>
+        <small class="character-count">{{ followUpContent.length }}/2000</small>
+      </div>
+
+      <div class="form-field">
+        <label for="followUpDate">Fecha del próximo control (opcional)</label>
+        <input
+          id="followUpDate"
+          type="date"
+          [(ngModel)]="followUpNextControlDate"
+          [min]="record.attentionDate || null"
+          [disabled]="followUpSaving">
+      </div>
+
+      <label class="visibility-option">
+        <input
+          type="checkbox"
+          [(ngModel)]="followUpVisibleToPatient"
+          [disabled]="followUpSaving">
+        <span>
+          <b>Habilitar visualización para el paciente</b>
+          <small>Si está desmarcado, el plan permanece visible únicamente para el profesional.</small>
+        </span>
+      </label>
+
+      <div class="form-actions follow-up-actions">
+        <button
+          type="button"
+          class="btn btn-primary"
+          [disabled]="followUpSaving || !followUpContent.trim()"
+          (click)="saveFollowUpPlan()">
+          {{ followUpSaving ? 'Guardando...' : (followUpPlan ? 'Actualizar plan' : 'Guardar plan') }}
+        </button>
+      </div>
+    </ng-container>
+  </section>
+
 </section>
