@@ -40,8 +40,12 @@ builder.Services.AddScoped<AdminAppointmentChangeService>();
 // HU-33: bitácora de auditoría (operaciones relevantes: quién, cuándo y qué).
 builder.Services.AddSingleton<AuditService>();
 
-//HU-36: Valoración de atenciones
+// HU-36: valoración de atenciones
 builder.Services.AddScoped<AppointmentFeedbackService>();
+
+// HU-28: reporte de atenciones de un profesional
+builder.Services.AddScoped<ProfessionalAttentionReportService>();
+builder.Services.AddScoped<ProfessionalAttentionReportExportService>();
 
 // HU-37: validación de DNI con servicio externo (token en DniApi:Token) y límite de consultas por IP.
 builder.Services.AddMemoryCache();

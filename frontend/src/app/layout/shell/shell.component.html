@@ -22,13 +22,14 @@
       <a *ngIf="isProfessional()" routerLink="/app/agenda" routerLinkActive="active">Mi agenda</a>
       <a *ngIf="isProfessional()" routerLink="/app/professional/absences" routerLinkActive="active">Mis ausencias</a>
       <a *ngIf="isProfessional()" routerLink="/app/professional/change-requests" routerLinkActive="active">Solicitudes</a>
+      <a *ngIf="isProfessional()" routerLink="/app/professional/reports/attentions" routerLinkActive="active">Reportes de atención</a>
       <a routerLink="/app/profile" routerLinkActive="active">Mi perfil</a>
     </nav>
     <button class="logout" (click)="logout()">Cerrar sesión</button>
   </aside>
 
   <main>
-    <header>
+    <header class="no-print">
       <button class="menu-toggle btn btn-secondary" type="button" (click)="menuOpen = true" aria-label="Abrir navegación" aria-controls="main-menu" [attr.aria-expanded]="menuOpen">☰ Menú</button>
       <div>
         <h1>Plataforma Web de Gestión de Citas</h1>

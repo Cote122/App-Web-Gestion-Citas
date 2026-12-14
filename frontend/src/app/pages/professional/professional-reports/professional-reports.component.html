@@ -1,0 +1,250 @@
+
+<section class="report-page">
+
+  <header class="report-head">
+    <div>
+      <span class="eyebrow">Panel del profesional</span>
+      <h2>Reporte de atenciones</h2>
+      <p class="no-print">Consulta y exporta tu actividad asistencial según el periodo seleccionado.</p>
+    </div>
+
+    <div class="professional-context">
+      <span class="context-label">Profesional</span>
+      <strong>{{ professionalName }}</strong>
+      <span class="specialty-label">
+        {{ report?.specialtyName || 'Especialidad no disponible' }}
+      </span>
+    </div>
+  </header>
+
+  <!-- Filtros -->
+  <section class="filters-panel no-print">
+    <div class="filter-heading">
+      <div>
+        <h3>Periodo del reporte</h3>
+        <p>Selecciona el periodo que deseas consultar.</p>
+      </div>
+    </div>
+
+    <div class="quick-filters">
+      <button
+        type="button"
+        class="btn btn-secondary"
+        [class.active]="activeQuickPeriod === 'today'"
+        [attr.aria-pressed]="activeQuickPeriod === 'today'"
+        (click)="applyQuickPeriod('today')">
+        Hoy
+      </button>
+
+      <button
+        type="button"
+        class="btn btn-secondary"
+        [class.active]="activeQuickPeriod === 'week'"
+        [attr.aria-pressed]="activeQuickPeriod === 'week'"
+        (click)="applyQuickPeriod('week')">
+        Esta semana
+      </button>
+
+      <button
+        type="button"
+        class="btn btn-secondary"
+        [class.active]="activeQuickPeriod === 'month'"
+        [attr.aria-pressed]="activeQuickPeriod === 'month'"
+        (click)="applyQuickPeriod('month')">
+        Este mes
+      </button>
+
+      <button
+        type="button"
+        class="btn btn-secondary"
+        [class.active]="activeQuickPeriod === 'previousMonth'"
+        [attr.aria-pressed]="activeQuickPeriod === 'previousMonth'"
+        (click)="applyQuickPeriod('previousMonth')">
+        Mes anterior
+      </button>
+
+      <button
+        type="button"
+        class="btn btn-secondary"
+        [class.active]="activeQuickPeriod === 'year'"
+        [attr.aria-pressed]="activeQuickPeriod === 'year'"
+        (click)="applyQuickPeriod('year')">
+        Este año
+      </button>
+    </div>
+
+    <div class="custom-filters">
+      <label>
+        <span>Fecha de inicio</span>
+        <input
+          type="date"
+          [(ngModel)]="startDate"
+          (ngModelChange)="onCustomDateChange()"
+          [disabled]="loading || !!exporting">
+      </label>
+
+      <label>
+        <span>Fecha de fin</span>
+        <input
+          type="date"
+          [(ngModel)]="endDate"
+          (ngModelChange)="onCustomDateChange()"
+          [min]="startDate || null"
+          [disabled]="loading || !!exporting">
+      </label>
+    </div>
+
+    <p class="date-error" role="alert" *ngIf="dateError">
+      {{ dateError }}
+    </p>
+  </section>
+
+  <!-- Indicador flotante: no desplaza el contenido -->
+  <div class="loading-indicator" *ngIf="loading" role="status">
+    <span class="spinner"></span>
+    Actualizando reporte...
+  </div>
+
+  <div class="report-error no-print" role="alert" *ngIf="error">
+    {{ error }}
+  </div>
+
+  <!-- Esqueleto durante la primera carga -->
+  <section class="report-skeleton" *ngIf="loading && !report" aria-hidden="true">
+    <div class="skeleton-kpis">
+      <div class="skeleton-card"></div>
+      <div class="skeleton-card"></div>
+      <div class="skeleton-card"></div>
+    </div>
+
+    <div class="skeleton-table"></div>
+  </section>
+
+  <ng-container *ngIf="report as data">
+
+    <!-- Indicadores -->
+    <section class="kpi-grid" aria-label="Resumen del periodo">
+      <article class="kpi-card">
+        <span class="kpi-label">Atenciones realizadas</span>
+        <strong>{{ data.summary.totalAttentions }}</strong>
+        <small>Total del periodo</small>
+      </article>
+
+      <article class="kpi-card">
+        <span class="kpi-label">Pacientes únicos</span>
+        <strong>{{ data.summary.uniquePatients }}</strong>
+        <small>Personas atendidas</small>
+      </article>
+
+      <article class="kpi-card">
+        <span class="kpi-label">Promedio diario</span>
+        <strong>{{ data.summary.averagePerDay | number:'1.0-2':'es-PE' }}</strong>
+        <small>Atenciones por día calendario</small>
+      </article>
+    </section>
+
+    <!-- Detalle -->
+    <section class="details-panel">
+      <div class="details-heading">
+        <div>
+          <span class="eyebrow">Detalle</span>
+          <h3>Atenciones del periodo</h3>
+          <p>
+            {{ formatDateOnly(data.startDate) }}
+            – {{ formatDateOnly(data.endDate) }}
+            · {{ data.totalRecords }} registros
+          </p>
+        </div>
+
+        <div class="export-actions no-print">
+          <button
+            type="button"
+            class="btn btn-secondary"
+            (click)="exportReport('xlsx')"
+            [disabled]="!data.totalRecords || !!exporting || loading">
+            {{ exporting === 'xlsx' ? 'Generando Excel...' : 'Exportar Excel' }}
+          </button>
+
+          <button
+            type="button"
+            class="btn btn-info"
+            (click)="exportReport('pdf')"
+            [disabled]="!data.totalRecords || !!exporting || loading">
+            Exportar PDF
+          </button>
+        </div>
+      </div>
+
+      <!-- Sin resultados -->
+      <div class="empty-state" *ngIf="data.items.length === 0">
+        <div class="empty-icon" aria-hidden="true">▤</div>
+        <h4>No se encontraron atenciones</h4>
+        <p>No tienes atenciones registradas en el periodo seleccionado.</p>
+      </div>
+
+      <!-- Tabla -->
+      <div class="table-wrapper" *ngIf="data.items.length > 0">
+        <table class="report-table">
+          <thead>
+            <tr>
+              <th>Fecha de atención</th>
+              <th>Paciente</th>
+              <th>DNI</th>
+              <th>Motivo de consulta</th>
+              <th>Diagnóstico</th>
+              <th>Código</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            <tr *ngFor="let item of data.items">
+              <td
+                class="date-cell"
+                data-label="Fecha de atención">
+                {{ item.attentionDate | date:'dd/MM/yyyy HH:mm':'-0500':'es-PE' }}
+              </td>
+
+              <td data-label="Paciente">
+                <strong>{{ item.patientName }}</strong>
+              </td>
+
+              <td data-label="DNI">
+                {{ item.patientDni || '—' }}
+              </td>
+
+              <td data-label="Motivo de consulta">
+                {{ item.reason || '—' }}
+              </td>
+
+              <td data-label="Diagnóstico">
+                {{ item.diagnosis || '—' }}
+              </td>
+
+              <td data-label="Código">
+                {{ item.appointmentCode }}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <app-list-pager
+        class="no-print"
+        *ngIf="data.totalRecords > 0"
+        [page]="page"
+        [total]="data.totalRecords"
+        [pageSize]="pageSize"
+        (pageChange)="changePage($event)">
+      </app-list-pager>
+
+    </section>
+  </ng-container>
+
+  <section
+    class="initial-state"
+    *ngIf="!report && !loading && !error">
+    <h3>Tu actividad asistencial</h3>
+    <p>No hay información disponible para el periodo seleccionado.</p>
+  </section>
+
+</section>
