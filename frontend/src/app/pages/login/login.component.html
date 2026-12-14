@@ -30,20 +30,10 @@
       <p class="error" *ngIf="error">{{ error }}</p>
       <button class="btn btn-primary" type="submit" [disabled]="loading">{{ loading ? 'Ingresando...' : 'Iniciar sesión' }}</button>
     </form>
-    <!-- HU-04: recuperación de contraseña -->
-    <a routerLink="/forgot-password" style="margin-top: 14px; font-size: 14px;">¿Olvidaste tu contraseña?</a>
-
-    <div class="demo">
-      <b>Acceso rápido demo</b>
-      <div class="demo-grid">
-        <button type="button" (click)="useDemo('70000011')">Paciente</button>
-        <button type="button" (click)="useDemo('70000003')">Profesional</button>
-        <button type="button" (click)="useDemo('70000002')">Caja</button>
-        <button type="button" (click)="useDemo('70000001')">Administrador</button>
-      </div>
-      <small>Contraseña demo: Demo#2026</small>
+    <div class="login-links">
+      <!-- HU-04: recuperación de contraseña -->
+      <a routerLink="/forgot-password">¿Olvidaste tu contraseña?</a>
+      <a routerLink="/register">Crear cuenta de paciente</a>
     </div>
-
-    <a routerLink="/register">Crear cuenta de paciente</a>
   </div>
 </section>
