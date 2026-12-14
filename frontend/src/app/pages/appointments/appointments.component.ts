@@ -3,7 +3,7 @@ import { CommonModule, DatePipe } from '@angular/common';
 import { Router } from '@angular/router';
 import { finalize, forkJoin } from 'rxjs';
 import { ApiService } from '../../core/api.service';
-import { Appointment, WaitlistItem } from '../../models/models';
+import { Appointment, PatientFollowUpPlan, WaitlistItem } from '../../models/models';
 import { AlertModalComponent } from '../../shared/alert-modal/alert-modal.component';
 import { ConfirmModalComponent } from '../../shared/confirm-modal/confirm-modal.component';
 import { MedicalDocumentsComponent } from '../../shared/medical-documents/medical-documents.component';
@@ -59,7 +59,8 @@ export class AppointmentsComponent implements OnInit {
     forkJoin({
       appointments: this.api.myAppointments(),
       waitlist: this.api.myWaitlist(),
-      feedbacks: this.api.myAppointmentFeedback()
+      feedbacks: this.api.myAppointmentFeedback(),
+      followUpPlans: this.api.myFollowUpPlans()
     })
       .pipe(finalize(() => this.loading = false))
       .subscribe({
@@ -71,6 +72,9 @@ export class AppointmentsComponent implements OnInit {
               feedback.appointmentId,
               feedback
             ])
+          );
+          this.followUpByAppointment = new Map(
+            result.followUpPlans.map(plan => [plan.appointmentId, plan])
           );
           if (!this.expandedDay && this.appointmentHistory.length) {
             this.displayedMonth = this.localDate(this.appointmentHistory[0].startAt).slice(0, 7);
@@ -446,5 +450,20 @@ export class AppointmentsComponent implements OnInit {
           );
         }
       });
+  }
+
+  followUpByAppointment = new Map<string, PatientFollowUpPlan>();
+  selectedFollowUpPlan?: PatientFollowUpPlan;
+
+  hasFollowUpPlan(item: Appointment): boolean {
+    return this.followUpByAppointment.has(item.id);
+  }
+
+  openFollowUpPlan(item: Appointment): void {
+    this.selectedFollowUpPlan = this.followUpByAppointment.get(item.id);
+  }
+
+  closeFollowUpPlan(): void {
+    this.selectedFollowUpPlan = undefined;
   }
 }

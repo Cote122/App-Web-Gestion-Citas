@@ -26,6 +26,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<AppointmentChangeRequest> AppointmentChangeRequests => Set<AppointmentChangeRequest>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<AppointmentFeedback> AppointmentFeedbacks => Set<AppointmentFeedback>();
+    public DbSet<FollowUpPlan> FollowUpPlans => Set<FollowUpPlan>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -299,6 +300,59 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.HasIndex(x => x.AppointmentId)
                 .IsUnique()
                 .HasDatabaseName("UX_AppointmentFeedbacks_AppointmentId");
+        });
+
+        modelBuilder.Entity<FollowUpPlan>(entity =>
+        {
+            entity.ToTable("FollowUpPlans");
+
+            entity.Property(x => x.Id)
+                .HasDefaultValueSql("(NEWID())");
+
+            entity.Property(x => x.Content)
+                .HasMaxLength(2000)
+                .IsRequired();
+
+            entity.Property(x => x.NextControlDate)
+                .HasColumnType("date");
+
+            entity.Property(x => x.CreatedAt)
+                .HasDefaultValueSql("(SWITCHOFFSET(SYSDATETIMEOFFSET(), '-05:00'))");
+
+            entity.HasOne(x => x.MedicalRecord)
+                .WithOne()
+                .HasForeignKey<FollowUpPlan>(x => x.MedicalRecordId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_FollowUpPlans_MedicalRecords");
+
+            entity.HasOne(x => x.Appointment)
+                .WithOne()
+                .HasForeignKey<FollowUpPlan>(x => x.AppointmentId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_FollowUpPlans_Appointments");
+
+            entity.HasOne(x => x.Patient)
+                .WithMany()
+                .HasForeignKey(x => x.PatientId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_FollowUpPlans_Users");
+
+            entity.HasOne(x => x.Professional)
+                .WithMany()
+                .HasForeignKey(x => x.ProfessionalId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_FollowUpPlans_Professionals");
+
+            entity.HasIndex(x => x.MedicalRecordId)
+                .IsUnique()
+                .HasDatabaseName("UX_FollowUpPlans_MedicalRecordId");
+
+            entity.HasIndex(x => x.AppointmentId)
+                .IsUnique()
+                .HasDatabaseName("UX_FollowUpPlans_AppointmentId");
+
+            entity.HasIndex(x => new { x.PatientId, x.IsVisibleToPatient, x.CreatedAt })
+                .HasDatabaseName("IX_FollowUpPlans_Patient_Visibility_CreatedAt");
         });
     }
 }

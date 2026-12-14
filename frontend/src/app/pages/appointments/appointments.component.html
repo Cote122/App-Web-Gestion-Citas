@@ -231,6 +231,14 @@
             </button>
 
             <button
+              *ngIf="hasFollowUpPlan(item)"
+              class="btn btn-follow-up"
+              type="button"
+              (click)="openFollowUpPlan(item)">
+              Ver plan de seguimiento
+            </button>
+
+            <button
               *ngIf="canRate(item)"
               class="btn btn-primary"
               type="button"
@@ -356,6 +364,67 @@
       </button>
     </div>
 
+  </section>
+</div>
+
+<div
+  class="follow-up-overlay"
+  *ngIf="selectedFollowUpPlan as plan"
+  (click)="closeFollowUpPlan()">
+
+  <section
+    class="follow-up-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="follow-up-title"
+    (click)="$event.stopPropagation()">
+
+    <div class="follow-up-modal-header">
+      <div>
+        <span>INFORMACIÓN POSTERIOR A TU ATENCIÓN</span>
+        <h2 id="follow-up-title">Plan de seguimiento</h2>
+      </div>
+      <button
+        type="button"
+        class="follow-up-close"
+        aria-label="Cerrar"
+        (click)="closeFollowUpPlan()">
+        ×
+      </button>
+    </div>
+
+    <div class="follow-up-appointment">
+      <b>{{ plan.specialtyName }}</b>
+      <span>{{ plan.professionalName }}</span>
+      <small>
+        Atención: {{ plan.attentionDate | date:'dd/MM/yyyy':'-0500' }} ·
+        {{ plan.appointmentCode }}
+      </small>
+    </div>
+
+    <div class="follow-up-content">
+      <h3>Indicaciones y acciones</h3>
+      <p>{{ plan.content }}</p>
+    </div>
+
+    <div class="follow-up-control" *ngIf="plan.nextControlDate">
+      <span aria-hidden="true">▣</span>
+      <div>
+        <small>Próximo control sugerido</small>
+        <b>{{ plan.nextControlDate | date:'dd/MM/yyyy':'UTC' }}</b>
+      </div>
+    </div>
+
+    <p class="follow-up-note">
+      Este plan fue habilitado por el profesional que registró tu atención.
+      Si presentas una urgencia, comunícate con el establecimiento de salud.
+    </p>
+
+    <div class="follow-up-modal-actions">
+      <button class="btn btn-primary" type="button" (click)="closeFollowUpPlan()">
+        Entendido
+      </button>
+    </div>
   </section>
 </div>
 
