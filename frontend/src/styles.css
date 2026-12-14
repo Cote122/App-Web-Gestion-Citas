@@ -56,3 +56,9 @@ img, video { max-width: 100%; }
 .badge-green { background: #e3f6eb; color: #177348; }
 .badge-blue { background: #e4f0ff; color: #155ba6; }
 .badge-gray { background: #eef1f4; color: #68788a; }
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}

@@ -1,0 +1,346 @@
+/* HU: consulta administrativa de valoraciones. */
+
+.card {
+  padding: 26px 30px;
+}
+
+.summary {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.5fr;
+  gap: 14px;
+  margin-top: 22px;
+}
+
+.summary-card {
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fbfcfd;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.summary-label {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.summary-card > strong {
+  color: var(--primary-dark);
+  font-size: 29px;
+  line-height: 1.2;
+}
+
+.summary-card > strong span {
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.summary-card > small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* Distribución */
+
+.distribution-card {
+  gap: 10px;
+}
+
+.distribution {
+  display: grid;
+  gap: 7px;
+}
+
+.distribution-item {
+  display: grid;
+  grid-template-columns: 24px 25px minmax(50px, 1fr) 38px;
+  gap: 8px;
+  align-items: center;
+}
+
+.distribution-face {
+  font-size: 17px;
+  text-align: center;
+}
+
+.distribution-number {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--primary-dark);
+}
+
+.distribution-track {
+  height: 8px;
+  background: #e9eef3;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.distribution-fill {
+  height: 100%;
+  background: var(--primary);
+  border-radius: 999px;
+  transition: width 0.2s ease;
+}
+
+.distribution-percent {
+  font-size: 11px;
+  text-align: right;
+  color: var(--muted);
+}
+
+/* Filtros */
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+  margin-top: 22px;
+}
+
+.filters .form-field input,
+.filters .form-field select {
+  min-height: 42px;
+}
+
+.filters input[type="date"] {
+  width: 155px;
+}
+
+.filters select {
+  width: 180px;
+}
+
+.filters .patient-filter {
+  flex: 1;
+  min-width: 190px;
+}
+
+.filters .patient-filter select {
+  width: 100%;
+}
+
+.filter-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.filter-buttons .btn {
+  min-height: 42px;
+}
+
+.count {
+  margin: 18px 0 0;
+  color: #4d6074;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+/* Tabla */
+
+td {
+  padding-top: 13px;
+  padding-bottom: 13px;
+}
+
+.feedback-date {
+  white-space: nowrap;
+  color: #3f566c;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.name {
+  display: block;
+  color: var(--primary-dark);
+  font-weight: 700;
+}
+
+.sub {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 4px;
+}
+
+.comment {
+  color: #3f566c;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+  min-width: 150px;
+}
+
+.rating-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border-radius: 999px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.rating-chip span {
+  font-size: 17px;
+}
+
+.rating-label {
+  display: block;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.rating-1 {
+  background: #fdeaea;
+  color: #a52c2c;
+}
+
+.rating-2 {
+  background: #fff0e6;
+  color: #a54c20;
+}
+
+.rating-3 {
+  background: #f3f0e7;
+  color: #79652f;
+}
+
+.rating-4 {
+  background: #eaf3fc;
+  color: #245e91;
+}
+
+.rating-5 {
+  background: #e5f5eb;
+  color: #177348;
+}
+
+@media (max-width: 760px) {
+  .card {
+    padding: 18px 14px;
+  }
+
+  .summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+    margin-top: 15px;
+  }
+
+  .summary-card {
+    padding: 12px;
+    gap: 4px;
+  }
+
+  .summary-card > strong {
+    font-size: 23px;
+  }
+
+  .summary-card > small {
+    font-size: 11px;
+  }
+
+  .distribution-card {
+    grid-column: 1 / -1;
+  }
+
+  .distribution {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .distribution-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .distribution-face {
+    font-size: 20px;
+  }
+
+  .distribution-number {
+    font-size: 12px;
+  }
+
+  .distribution-track {
+    width: 100%;
+  }
+
+  .distribution-percent {
+    font-size: 10px;
+  }
+
+  /* Filtros en dos columnas */
+  .filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 16px;
+  }
+
+  .filters .form-field,
+  .filters .patient-filter {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .filters input[type="date"],
+  .filters select,
+  .filters .patient-filter select {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+
+  .filters .form-field label {
+    font-size: 12px;
+  }
+
+  .filter-buttons {
+    grid-column: 1 / -1;
+  }
+
+  .filter-buttons .btn {
+    flex: 1;
+    min-height: 38px;
+  }
+}
+
+@media (max-width: 400px) {
+  .card {
+    padding: 15px 10px;
+  }
+
+  .summary-card {
+    padding: 10px;
+  }
+
+  .summary-label {
+    font-size: 11px;
+  }
+
+  .summary-card > strong {
+    font-size: 21px;
+  }
+
+  .distribution {
+    gap: 4px;
+  }
+
+  .distribution-percent {
+    font-size: 9px;
+  }
+
+  .filters {
+    gap: 8px;
+  }
+}

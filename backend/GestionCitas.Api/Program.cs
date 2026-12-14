@@ -50,6 +50,16 @@ builder.Services.AddHttpClient<IPayPalGateway, PayPalGateway>(client =>
     client.Timeout = TimeSpan.FromSeconds(20);
 });
 
+// HU-36: valoración de atenciones
+builder.Services.AddScoped<AppointmentFeedbackService>();
+
+// HU-21: plan de seguimiento posterior a una atención registrada.
+builder.Services.AddScoped<FollowUpPlanService>();
+
+// HU-28: reporte de atenciones de un profesional
+builder.Services.AddScoped<ProfessionalAttentionReportService>();
+builder.Services.AddScoped<ProfessionalAttentionReportExportService>();
+
 // HU-37: validación de DNI con servicio externo (token en DniApi:Token) y límite de consultas por IP.
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<SessionRevocationService>();

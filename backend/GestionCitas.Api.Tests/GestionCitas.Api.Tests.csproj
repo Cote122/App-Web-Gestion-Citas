@@ -27,6 +27,7 @@
     <None Include="../../database/12_correcciones_recetas.sql" Link="SqlScripts/12_correcciones_recetas.sql" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../database/14_horarios_administrador.sql" Link="SqlScripts/14_horarios_administrador.sql" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../database/15_pagos_paypal_caja.sql" Link="SqlScripts/15_pagos_paypal_caja.sql" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../database/18_plan_seguimiento.sql" Link="SqlScripts/18_plan_seguimiento.sql" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
 

@@ -140,3 +140,109 @@
   text-align: center;
   color: #64748b;
 }
+
+.follow-up-panel {
+  margin-top: 1.75rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid #dbe4ef;
+}
+
+.follow-up-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.follow-up-label {
+  color: #2563eb;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+}
+
+.follow-up-heading h3 {
+  margin: 0.3rem 0;
+  color: #0f2948;
+}
+
+.follow-up-heading p {
+  margin: 0;
+  color: #64748b;
+  font-size: 0.86rem;
+}
+
+.follow-up-status {
+  flex: 0 0 auto;
+  padding: 0.35rem 0.65rem;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #64748b;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.follow-up-status.visible {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.character-count {
+  display: block;
+  margin-top: 0.35rem;
+  color: #64748b;
+  text-align: right;
+  font-size: 0.75rem;
+}
+
+.visibility-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  padding: 0.9rem;
+  border: 1px solid #bfdbfe;
+  border-radius: 9px;
+  background: #eff6ff;
+  cursor: pointer;
+}
+
+.visibility-option input {
+  margin-top: 0.2rem;
+}
+
+.visibility-option span,
+.visibility-option small {
+  display: block;
+}
+
+.visibility-option b {
+  color: #1e3a8a;
+  font-size: 0.86rem;
+}
+
+.visibility-option small {
+  margin-top: 0.25rem;
+  color: #475569;
+  line-height: 1.4;
+}
+
+.success-banner {
+  margin-bottom: 1rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid #bbf7d0;
+  border-radius: 8px;
+  background: #f0fdf4;
+  color: #166534;
+  font-size: 0.88rem;
+}
+
+.follow-up-actions {
+  margin-top: 1rem;
+}
+
+@media (max-width: 620px) {
+  .follow-up-heading {
+    flex-direction: column;
+  }
+}

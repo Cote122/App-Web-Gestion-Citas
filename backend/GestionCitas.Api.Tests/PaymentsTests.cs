@@ -69,6 +69,7 @@ public class PaymentsTests
             Amount = appointment.Slot.Professional.Specialty.Price,
             Currency = "PEN"
         };
+        db.Payments.Add(appointment.Payment);
         await db.SaveChangesAsync();
 
         var gateway = new FakePayPalGateway(7.14m, "USD");
@@ -108,6 +109,7 @@ public class PaymentsTests
             .Include(x => x.Slot).ThenInclude(x => x.Professional).ThenInclude(x => x.Specialty)
             .SingleAsync(x => x.Id == data.AppointmentId);
         appointment.Payment = new Payment { Amount = 25m, Currency = "PEN" };
+        db.Payments.Add(appointment.Payment);
         await db.SaveChangesAsync();
 
         var service = Service(db, new FakePayPalGateway(7.14m, "USD"));
@@ -157,6 +159,7 @@ public class PaymentsTests
             .Include(x => x.Slot).ThenInclude(x => x.Professional).ThenInclude(x => x.Specialty)
             .SingleAsync(x => x.Id == data.AppointmentId);
         appointment.Payment = new Payment { Amount = 25m, Currency = "PEN" };
+        db.Payments.Add(appointment.Payment);
         db.Users.Add(cashier);
         await db.SaveChangesAsync();
 
@@ -207,6 +210,7 @@ public class PaymentsTests
             .Include(x => x.Slot).ThenInclude(x => x.Professional).ThenInclude(x => x.Specialty)
             .SingleAsync(x => x.Id == data.AppointmentId);
         appointment.Payment = new Payment { Amount = 25m, Currency = "PEN" };
+        db.Payments.Add(appointment.Payment);
         await db.SaveChangesAsync();
 
         var service = Service(db, new FakePayPalGateway(7.14m, "USD"));
@@ -259,6 +263,7 @@ public class PaymentsTests
             .Include(x => x.Slot).ThenInclude(x => x.Professional).ThenInclude(x => x.Specialty)
             .SingleAsync(x => x.Id == data.AppointmentId);
         appointment.Payment = new Payment { Amount = 25m, Currency = "PEN" };
+        db.Payments.Add(appointment.Payment);
         db.Users.Add(cashier);
         await db.SaveChangesAsync();
 
@@ -364,18 +369,51 @@ public class PaymentsTests
         decimal amount,
         PaymentChannel channel,
         DateTimeOffset paidAt,
-        Guid? cashierId = null) => new()
+        Guid? cashierId = null)
     {
-        AppointmentId = Guid.NewGuid(),
-        Amount = amount,
-        Currency = "PEN",
-        Status = PaymentStatus.Pagado,
-        Method = channel == PaymentChannel.Efectivo ? PaymentMethod.Efectivo : PaymentMethod.PayPal,
-        Channel = channel,
-        PaidAt = paidAt,
-        ReceiptNumber = $"PAG-TEST-{Guid.NewGuid().ToString("N")[..8]}",
-        RegisteredByCashierId = cashierId
-    };
+        var suffix = Guid.NewGuid().ToString("N");
+        var patient = new User
+        {
+            Dni = suffix[..8],
+            Email = $"patient-{suffix}@example.test",
+            FullName = "Paciente de reporte",
+            Role = "Paciente",
+            PasswordHash = "test"
+        };
+        var specialty = new Specialty { Name = $"Especialidad {suffix[..8]}", Price = amount };
+        var professional = new Professional
+        {
+            FullName = "Profesional de reporte",
+            Specialty = specialty,
+            Office = "Consultorio de prueba"
+        };
+        var slot = new AvailabilitySlot
+        {
+            Professional = professional,
+            StartAt = paidAt,
+            EndAt = paidAt.AddMinutes(30),
+            IsAvailable = false
+        };
+        var appointment = new Appointment
+        {
+            Code = $"CIT-{suffix[..8]}",
+            Patient = patient,
+            Slot = slot
+        };
+
+        return new Payment
+        {
+            Appointment = appointment,
+            Amount = amount,
+            Currency = "PEN",
+            Status = PaymentStatus.Pagado,
+            Method = channel == PaymentChannel.Efectivo ? PaymentMethod.Efectivo : PaymentMethod.PayPal,
+            Channel = channel,
+            PaidAt = paidAt,
+            ReceiptNumber = $"PAG-TEST-{suffix[..8]}",
+            RegisteredByCashierId = cashierId
+        };
+    }
 
     private static PaymentService Service(AppDbContext db, IPayPalGateway gateway)
     {

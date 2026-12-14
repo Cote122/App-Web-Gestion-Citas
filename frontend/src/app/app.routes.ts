@@ -27,6 +27,8 @@ import { MedicalAttentionComponent } from './pages/agenda/medical-attention.comp
 import { CashierPaymentsComponent } from './pages/cashier/payments/cashier-payments.component';
 import { PayPalReturnComponent } from './pages/payments/paypal-return.component';
 import { PaymentReportsComponent } from './pages/admin/payment-reports/payment-reports.component';
+import { AdminAppointmentFeedbackComponent } from './pages/admin/appointment-feedback/appointment-feedback.component';
+import { ProfessionalReportsComponent } from './pages/professional/professional-reports/professional-reports.component';
 
 export const routes: Routes = [
   { path: 'login', component: LoginComponent, canActivate: [guestGuard] },
@@ -56,13 +58,15 @@ export const routes: Routes = [
       { path: 'admin/schedules', component: AdminSchedulesComponent, canActivate: [adminGuard] },
       { path: 'admin/audit', component: AdminAuditComponent, canActivate: [adminGuard] },
       { path: 'admin/payment-reports', component: PaymentReportsComponent, canActivate: [adminGuard] },
+      { path: 'admin/appointment-feedback', component: AdminAppointmentFeedbackComponent, canActivate: [adminGuard] },
       { path: 'agenda', component: AgendaComponent, canActivate: [professionalGuard] },
       { path: 'agenda/atencion/:appointmentId', component: MedicalAttentionComponent, canActivate: [professionalGuard] },
       { path: 'professional/absences', component: ProfessionalAbsencesComponent, canActivate: [professionalGuard] },
       { path: 'cashier/payments', component: CashierPaymentsComponent, canActivate: [cashierGuard] },
       { path: '', pathMatch: 'full', redirectTo: 'home' },
       { path: 'admin/appointment-requests', component: AdminAppointmentRequestsComponent, canActivate: [adminGuard] },
-      { path: 'professional/change-requests', component: ProfessionalChangeRequestsComponent, canActivate: [professionalGuard] }
+      { path: 'professional/change-requests', component: ProfessionalChangeRequestsComponent, canActivate: [professionalGuard] },
+      { path: 'professional/reports/attentions', component: ProfessionalReportsComponent, canActivate: [professionalGuard] }
     ]
   },
   // HU-04: recuperación de contraseña por correo.

@@ -392,6 +392,38 @@ export interface MedicalRecord {
   updatedAt?: string;
 }
 
+export interface SaveFollowUpPlanRequest {
+  content: string;
+  nextControlDate: string | null;
+  isVisibleToPatient: boolean;
+}
+
+export interface ProfessionalFollowUpPlan {
+  id: string;
+  medicalRecordId: string;
+  appointmentId: string;
+  patientId: string;
+  professionalId: string;
+  content: string;
+  nextControlDate: string | null;
+  isVisibleToPatient: boolean;
+  createdAt: string;
+  updatedAt: string | null;
+}
+
+export interface PatientFollowUpPlan {
+  id: string;
+  appointmentId: string;
+  appointmentCode: string;
+  professionalName: string;
+  specialtyName: string;
+  attentionDate: string;
+  content: string;
+  nextControlDate: string | null;
+  createdAt: string;
+  updatedAt: string | null;
+}
+
 export interface AdminAppointmentChangeRequest {
   id: string;
   appointmentId: string;
@@ -420,4 +452,93 @@ export interface AppointmentChangeRequest {
   createdAt: string;
   reviewedAt: string | null;
   adminComment: string | null;
+}
+export interface PatientAppointmentFeedback {
+  appointmentId: string;
+  rating: number;
+  comment: string | null;
+  createdAt: string;
+}
+
+export interface CreateAppointmentFeedbackRequest {
+  rating: number;
+  comment: string | null;
+}
+
+export interface AdminAppointmentFeedbackFilters {
+  from?: string;
+  to?: string;
+  rating?: number;
+  professionalId?: string;
+  patientId?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface AdminAppointmentFeedbackItem {
+  id: string;
+  appointmentId: string;
+  appointmentCode: string;
+  patientId: string;
+  patientName: string;
+  patientDni: string;
+  professionalId: string;
+  professionalName: string;
+  specialtyName: string;
+  appointmentStartAt: string;
+  rating: number;
+  comment: string | null;
+  createdAt: string;
+}
+
+export interface AdminAppointmentFeedbackPage {
+  items: AdminAppointmentFeedbackItem[];
+  page: number;
+  pageSize: number;
+  totalItems: number;
+  totalPages: number;
+}
+
+export interface RatingDistribution {
+  rating: number;
+  count: number;
+}
+
+export interface AdminAppointmentFeedbackSummary {
+  totalFeedbacks: number;
+  averageRating: number | null;
+  distribution: RatingDistribution[];
+}
+
+export interface ProfessionalAttentionReportItem {
+  id: string;
+  appointmentId: string;
+  appointmentCode: string;
+  patientName: string;
+  patientDni: string;
+  specialty: string;
+  office: string;
+  attentionDate: string;
+  reason: string | null;
+  diagnosis: string | null;
+}
+
+export interface ProfessionalAttentionReportSummary {
+  totalAttentions: number;
+  uniquePatients: number;
+  averagePerDay: number;
+}
+
+export interface ProfessionalAttentionReportResponse {
+  professionalName: string;
+  specialtyName: string;
+  startDate: string;
+  endDate: string;
+  patientDni: string;
+  page: number;
+  pageSize: number;
+  totalRecords: number;
+  totalPages: number;
+  summary: ProfessionalAttentionReportSummary;
+  items: ProfessionalAttentionReportItem[];
 }

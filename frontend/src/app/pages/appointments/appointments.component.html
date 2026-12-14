@@ -230,7 +230,30 @@
             </span>
           </div>
           <div class="row-actions">
-            <button class="btn btn-secondary" type="button" (click)="documentsAppointment = item">Documentos</button>
+            <button class="btn btn-secondary" type="button"
+                    (click)="documentsAppointment = item">
+              Documentos
+            </button>
+
+            <button
+              *ngIf="hasFollowUpPlan(item)"
+              class="btn btn-follow-up"
+              type="button"
+              (click)="openFollowUpPlan(item)">
+              Ver plan de seguimiento
+            </button>
+
+            <button
+              *ngIf="canRate(item)"
+              class="btn btn-primary"
+              type="button"
+              (click)="openFeedback(item)">
+              Valorar atención
+            </button>
+
+            <span class="feedback-sent" *ngIf="hasFeedback(item)">
+              <span aria-hidden="true">✓</span> Valoración enviada
+            </span>
           </div>
         </article>
           </div>
@@ -345,6 +368,159 @@
     <div class="payment-modal-actions">
       <button class="btn btn-secondary" type="button" [disabled]="!!processingPaymentId" (click)="closePayment()">
         {{ appointment.payment?.status === 'Pagado' ? 'Cerrar' : '3. Cancelar' }}
+      </button>
+    </div>
+  </section>
+</div>
+
+<div class="feedback-overlay"
+     *ngIf="feedbackAppointment as appointment"
+     (click)="closeFeedback()">
+
+  <section class="feedback-modal"
+           role="dialog"
+           aria-modal="true"
+           aria-labelledby="feedback-title"
+           (click)="$event.stopPropagation()">
+
+    <div class="feedback-header">
+      <div>
+        <h2 id="feedback-title">Valora tu atención</h2>
+        <p>Cuéntanos cómo fue tu experiencia.</p>
+      </div>
+
+      <button type="button"
+              class="feedback-close"
+              aria-label="Cerrar"
+              [disabled]="feedbackSaving"
+              (click)="closeFeedback()">
+        ×
+      </button>
+    </div>
+
+    <div class="feedback-appointment">
+      <b>{{ appointment.specialty }}</b>
+      <span>{{ appointment.professional }}</span>
+      <small>{{ appointment.startAt | date:'dd/MM/yyyy HH:mm' }}</small>
+    </div>
+
+    <div class="feedback-question">
+      <h3>¿Cómo calificarías la atención recibida?</h3>
+      <p>Selecciona una opción del 1 al 5.</p>
+    </div>
+
+    <div class="feedback-options">
+      <button
+        *ngFor="let option of feedbackOptions"
+        type="button"
+        class="feedback-face"
+        [class.selected]="feedbackRating === option.value"
+        [attr.aria-pressed]="feedbackRating === option.value"
+        (click)="feedbackRating = option.value">
+
+        <span>{{ option.emoji }}</span>
+        <small>{{ option.label }}</small>
+      </button>
+    </div>
+
+    <div class="feedback-comment">
+      <label for="feedback-comment">
+        Comentario <span>(opcional)</span>
+      </label>
+
+      <textarea
+        id="feedback-comment"
+        rows="4"
+        maxlength="1000"
+        placeholder="Comparte algún detalle de tu experiencia..."
+        [value]="feedbackComment"
+        (input)="feedbackComment = $any($event.target).value">
+      </textarea>
+
+      <small>{{ feedbackComment.length }}/1000 caracteres</small>
+    </div>
+
+    <div class="feedback-notice">
+      <span aria-hidden="true">🔒</span>
+      Tu valoración será utilizada para evaluar la calidad del servicio.
+      No será enviada al profesional que te atendió.
+    </div>
+
+    <div class="feedback-actions">
+      <button class="btn btn-secondary"
+              type="button"
+              [disabled]="feedbackSaving"
+              (click)="closeFeedback()">
+        Cancelar
+      </button>
+
+      <button class="btn btn-primary"
+              type="button"
+              [disabled]="feedbackRating === 0 || feedbackSaving"
+              (click)="submitFeedback()">
+        {{ feedbackSaving ? 'Enviando...' : 'Enviar valoración' }}
+      </button>
+    </div>
+
+  </section>
+</div>
+
+<div
+  class="follow-up-overlay"
+  *ngIf="selectedFollowUpPlan as plan"
+  (click)="closeFollowUpPlan()">
+
+  <section
+    class="follow-up-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="follow-up-title"
+    (click)="$event.stopPropagation()">
+
+    <div class="follow-up-modal-header">
+      <div>
+        <span>INFORMACIÓN POSTERIOR A TU ATENCIÓN</span>
+        <h2 id="follow-up-title">Plan de seguimiento</h2>
+      </div>
+      <button
+        type="button"
+        class="follow-up-close"
+        aria-label="Cerrar"
+        (click)="closeFollowUpPlan()">
+        ×
+      </button>
+    </div>
+
+    <div class="follow-up-appointment">
+      <b>{{ plan.specialtyName }}</b>
+      <span>{{ plan.professionalName }}</span>
+      <small>
+        Atención: {{ plan.attentionDate | date:'dd/MM/yyyy':'-0500' }} ·
+        {{ plan.appointmentCode }}
+      </small>
+    </div>
+
+    <div class="follow-up-content">
+      <h3>Indicaciones y acciones</h3>
+      <p>{{ plan.content }}</p>
+    </div>
+
+    <div class="follow-up-control" *ngIf="plan.nextControlDate">
+      <span aria-hidden="true">▣</span>
+      <div>
+        <small>Próximo control sugerido</small>
+        <b>{{ plan.nextControlDate | date:'dd/MM/yyyy':'UTC' }}</b>
+      </div>
+    </div>
+
+    <p class="follow-up-note">
+      Este plan fue habilitado por el profesional que registró tu atención.
+      Si presentas una urgencia, comunícate con el establecimiento de salud.
+    </p>
+
+    <div class="follow-up-modal-actions">
+      <button class="btn btn-primary" type="button" (click)="closeFollowUpPlan()">
+        Entendido
       </button>
     </div>
   </section>

@@ -19,9 +19,11 @@
       <a *ngIf="isAdmin()" routerLink="/app/admin/audit" routerLinkActive="active">Auditoría</a>
       <a *ngIf="isAdmin()" routerLink="/app/admin/statistics" routerLinkActive="active">Estadísticas</a>
       <a *ngIf="isAdmin()" routerLink="/app/admin/payment-reports" routerLinkActive="active">Reporte de ingresos</a>
+      <a *ngIf="isAdmin()" routerLink="/app/admin/appointment-feedback" routerLinkActive="active">Valoraciones</a>
       <a *ngIf="isProfessional()" routerLink="/app/agenda" routerLinkActive="active">Mi agenda</a>
       <a *ngIf="isProfessional()" routerLink="/app/professional/absences" routerLinkActive="active">Mis ausencias</a>
       <a *ngIf="isProfessional()" routerLink="/app/professional/change-requests" routerLinkActive="active">Solicitudes</a>
+      <a *ngIf="isProfessional()" routerLink="/app/professional/reports/attentions" routerLinkActive="active">Reportes de atención</a>
       <a *ngIf="isCashier()" routerLink="/app/cashier/payments" routerLinkActive="active">Gestión de pagos</a>
       <a routerLink="/app/profile" routerLinkActive="active">Mi perfil</a>
     </nav>
@@ -29,7 +31,7 @@
   </aside>
 
   <main>
-    <header>
+    <header class="no-print">
       <button class="menu-toggle btn btn-secondary" type="button" (click)="menuOpen = true" aria-label="Abrir navegación" aria-controls="main-menu" [attr.aria-expanded]="menuOpen">☰ Menú</button>
       <div>
         <h1>Plataforma Web de Gestión de Citas</h1>

@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { AbsenceType, AdminPaymentReport, AdminProfessional, AdminSpecialty, AdminUser, AffectedAppointment, Appointment, AvailabilitySlot, CashierDailySummary, CashierPayment, CreateAbsenceResponse, MedicalRecord, PayPalCheckoutConfiguration, PayPalLink, PayPalOrder, PaymentChannel, PaymentSummary, Professional, ProfessionalAbsence, ProfessionalAgendaItem, ProfessionalAppointmentDetail, ProfessionalSchedule, RoleDefinition, Specialty, UserRole, WaitlistItem, WaitlistResponse, WeeklyScheduleEntry } from '../models/models';
 import { Observable } from 'rxjs';
 import { MedicalDocument, MedicalDocumentLimits } from '../models/models';
@@ -8,6 +8,10 @@ import { Prescription, PrescriptionItem, PatientIndication } from '../models/mod
 import { AdminPrescription, CorrectPrescription, PrescriptionCorrection } from '../models/models';
 import { AdminAppointmentChangeRequest } from '../models/models';
 import { AppointmentChangeRequest } from '../models/models';
+import { PatientAppointmentFeedback, CreateAppointmentFeedbackRequest } from '../models/models';
+import { AdminAppointmentFeedbackFilters, AdminAppointmentFeedbackPage, AdminAppointmentFeedbackSummary } from '../models/models';
+import { ProfessionalAttentionReportResponse } from '../models/models';
+import { PatientFollowUpPlan, ProfessionalFollowUpPlan, SaveFollowUpPlanRequest } from '../models/models';
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   constructor(private readonly http: HttpClient) {}
@@ -291,6 +295,118 @@ export class ApiService {
   professionalChangeRequests() {
     return this.http.get<AppointmentChangeRequest[]>(
       '/api/professional/agenda/change-requests'
+    );
+  }
+
+  professionalFollowUpPlan(appointmentId: string) {
+    return this.http.get<ProfessionalFollowUpPlan | null>(
+      `/api/follow-up-plans/appointment/${appointmentId}`
+    );
+  }
+
+  saveFollowUpPlan(
+    appointmentId: string,
+    payload: SaveFollowUpPlanRequest
+  ) {
+    return this.http.put<ProfessionalFollowUpPlan>(
+      `/api/follow-up-plans/appointment/${appointmentId}`,
+      payload
+    );
+  }
+
+  myFollowUpPlans() {
+    return this.http.get<PatientFollowUpPlan[]>(
+      '/api/follow-up-plans/mine'
+    );
+  }
+
+  myAppointmentFeedback() {
+    return this.http.get<PatientAppointmentFeedback[]>(
+      '/api/appointment-feedback/mine'
+    );
+  }
+
+  createAppointmentFeedback(
+    appointmentId: string,
+    payload: CreateAppointmentFeedbackRequest
+  ) {
+    return this.http.post<PatientAppointmentFeedback>(
+      `/api/appointment-feedback/${appointmentId}`,
+      payload
+    );
+  }
+
+  adminAppointmentFeedback(filters: AdminAppointmentFeedbackFilters) {
+    const params = this.feedbackParams(filters);
+
+    return this.http.get<AdminAppointmentFeedbackPage>(
+      '/api/admin/appointment-feedback',
+      { params }
+    );
+  }
+
+  adminAppointmentFeedbackSummary(filters: AdminAppointmentFeedbackFilters) {
+    const params = this.feedbackParams(filters);
+
+    return this.http.get<AdminAppointmentFeedbackSummary>(
+      '/api/admin/appointment-feedback/summary',
+      { params }
+    );
+  }
+
+  private feedbackParams(filters: AdminAppointmentFeedbackFilters): HttpParams {
+    let params = new HttpParams();
+
+    if (filters.from) params = params.set('from', filters.from);
+    if (filters.to) params = params.set('to', filters.to);
+
+    if (filters.rating !== undefined) {
+      params = params.set('rating', filters.rating);
+    }
+
+    if (filters.professionalId) {
+      params = params.set('professionalId', filters.professionalId);
+    }
+
+    if (filters.patientId) {
+      params = params.set('patientId', filters.patientId);
+    }
+
+    if (filters.page !== undefined) {
+      params = params.set('page', filters.page);
+    }
+
+    if (filters.pageSize !== undefined) {
+      params = params.set('pageSize', filters.pageSize);
+    }
+
+    return params;
+  }
+
+  professionalAttentionReport(startDate: string, endDate: string, page = 1, pageSize = 10) {
+    return this.http.get<ProfessionalAttentionReportResponse>(
+      '/api/professional/reports/attentions',
+      {
+        params: {
+          startDate,
+          endDate,
+          page: String(page),
+          pageSize: String(pageSize)
+        }
+      }
+    );
+  }
+
+  downloadProfessionalAttentionReport(
+    startDate: string,
+    endDate: string
+  ) {
+    return this.http.get(
+      '/api/professional/reports/attentions/export.xlsx',
+      {
+        params: { startDate, endDate },
+        responseType: 'blob'
+      }
     );
   }
 }
