@@ -36,7 +36,7 @@ BEGIN
           AND rows > 0
     )
     BEGIN
-        THROW 51021,
+        ;THROW 51021,
             'FollowUpPlans tiene una estructura anterior y contiene registros. No se realizaron cambios para evitar perdida de datos.',
             1;
     END;
